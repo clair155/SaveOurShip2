@@ -39,7 +39,7 @@ namespace SaveOurShip2
 					}
 					else
 					{
-                        ShipInteriorMod2.EngineConsumption(0, out fuelFactor);
+						fuelFactor = 0.01f;
                     }
                     if (ship != null)
 					{
@@ -260,7 +260,7 @@ namespace SaveOurShip2
 					}
 					if (refuelComp != null)
 					{
-						if (refuelComp.Fuel < FuelUse)
+						if (refuelComp.Fuel == 0)
 						{
 							Off();
 							return;

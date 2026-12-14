@@ -818,13 +818,12 @@ namespace SaveOurShip2
 		{
             SurfaceLayer layer = (SurfaceLayer)Find.WorldGrid.FirstLayerOfDef(PlanetLayerDefOf.Surface);
             PlanetTile bestTile = PlanetTile.Invalid;
-			List<Tile> tiles = layer.Tiles;
+			List<SurfaceTile> tiles = Find.WorldGrid.Tiles.ToList();
 			map = null;
-            tiles.SortBy((Tile x) => Vector3.Distance(Find.WorldGrid.GetTileCenter(x.tile), wo.drawPos));
-            foreach (Tile tile in tiles)
+            tiles.SortBy((SurfaceTile x) => Vector3.Distance(Find.WorldGrid.GetTileCenter(x.tile), wo.drawPos));
+            foreach (SurfaceTile tile in tiles)
             {
 				PlanetTile pTile = tile.tile;
-                Vector3 originPos = Find.WorldGrid.GetTileCenter(pTile);
                 Settlement settlement = Find.WorldObjects.SettlementBaseAt(pTile);
                 if (settlement != null && settlement.Faction == Faction.OfPlayer)
 				{
@@ -2296,7 +2295,7 @@ namespace SaveOurShip2
 		}
 		public static bool IsHull(TerrainDef def)
 		{
-			return def == ResourceBank.TerrainDefOf.FakeFloorInsideShip || def == ResourceBank.TerrainDefOf.FakeFloorInsideShipMech || def == ResourceBank.TerrainDefOf.FakeFloorInsideShipArchotech;
+			return def == TerrainDefOf.Substructure || def == ResourceBank.TerrainDefOf.VGE_GravshipSubscaffold || def == ResourceBank.TerrainDefOf.FakeFloorInsideShipMech || def == ResourceBank.TerrainDefOf.FakeFloorInsideShipArchotech;
 		}
 
 		public static List<PlanetTile> PossibleShipLandingTiles(int root, float min, float max)

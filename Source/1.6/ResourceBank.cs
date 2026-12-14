@@ -87,7 +87,8 @@ namespace SaveOurShip2
 			public static ThingDef ShipAirlockWrecked;
 			public static ThingDef ShipHullTileWrecked;
 			public static ThingDef ShipHullTile;
-			public static ThingDef ShipHullTileMech;
+            public static ThingDef ScaffoldTile;
+            public static ThingDef ShipHullTileMech;
 			public static ThingDef ShipHullTileArchotech;
 			public static ThingDef ShipHullfoamTile;
 			public static ThingDef ShipAirlock;
@@ -179,12 +180,14 @@ namespace SaveOurShip2
 		[DefOf]
 		public static class TerrainDefOf
 		{
-			public static TerrainDef FakeFloorInsideShip;
-			public static TerrainDef FakeFloorInsideShipMech;
+			//public static TerrainDef FakeFloorInsideShip;
+            public static TerrainDef FakeFloorInsideShipMech;
 			public static TerrainDef FakeFloorInsideShipArchotech;
 			public static TerrainDef ShipWreckageTerrain;
 			public static TerrainDef FakeFloorInsideShipFoam;
-		}
+            [MayRequire("vanillaexpanded.gravship")]
+            public static TerrainDef VGE_GravshipSubscaffold;
+        }
 
 		[DefOf]
 		public static class RoofDefOf

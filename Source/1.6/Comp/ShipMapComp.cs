@@ -556,10 +556,10 @@ namespace SaveOurShip2
 				{
 					shipCells = new Dictionary<IntVec3, Tuple<int, int>>();
 				}
-				return shipCells;
+                return shipCells;
 			}
 		}
-		private Dictionary<int, SpaceShipCache> shipsOnMap;
+        private Dictionary<int, SpaceShipCache> shipsOnMap;
 		public Dictionary<int, SpaceShipCache> ShipsOnMap //cache of ships (bridgeId, ship)
 		{
 			get
@@ -583,7 +583,7 @@ namespace SaveOurShip2
         }
         public void CrashToGround()
         {
-			if (!Crashing)
+			if (!Crashing && ShipMapState == ShipMapState.inTransit)
 			{
                 MapFullStop();
                 ShipMapState = ShipMapState.inTransit;
@@ -595,7 +595,7 @@ namespace SaveOurShip2
         }
         public void UpToOrbit()
         {
-			if (Hovering)
+			if (Hovering && ShipMapState == ShipMapState.inTransit)
 			{
 				if (mapParent.targetDrawPos != mapParent.hoverPos)
 				{
@@ -2596,7 +2596,7 @@ namespace SaveOurShip2
 						t.Destroy();
 					}
 				}
-				ShipInteriorMod2.PlaceShip(ship, ShipGraveyard, IntVec3.Zero, false);
+				ShipInteriorMod2.MoveShip(core, ShipGraveyard, IntVec3.Zero, null, 0);
 			}
 			Log.Warning("SOS2: ".Colorize(Color.cyan) + map + " Ships remaining: " + ShipsOnMap.Count);
 			foreach (SpaceShipCache s in ShipsOnMap.Values)

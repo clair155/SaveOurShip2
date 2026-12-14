@@ -121,7 +121,7 @@ namespace SaveOurShip2
 			{
 				ShipInteriorMod2.MoveShipFlag = true;
 				TerrainDef terrain = parent.Map.terrainGrid.TerrainAt(c);
-				bool nonShipTerrain = terrain != ResourceBank.TerrainDefOf.FakeFloorInsideShip && terrain != ResourceBank.TerrainDefOf.FakeFloorInsideShip &&
+				bool nonShipTerrain = terrain != TerrainDefOf.Substructure && terrain != ResourceBank.TerrainDefOf.VGE_GravshipSubscaffold &&
 									  terrain != ResourceBank.TerrainDefOf.FakeFloorInsideShipMech && terrain != ResourceBank.TerrainDefOf.ShipWreckageTerrain &&
 									  terrain != ResourceBank.TerrainDefOf.FakeFloorInsideShipFoam;
 				if (nonShipTerrain)

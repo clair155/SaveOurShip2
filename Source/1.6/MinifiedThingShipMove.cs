@@ -1,11 +1,12 @@
-﻿using System;
+﻿using RimWorld;
+using RimWorld.Planet;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using UnityEngine;
 using Verse;
-using RimWorld;
-using RimWorld.Planet;
+using Verse.Noise;
 
 namespace SaveOurShip2
 {
@@ -29,7 +30,7 @@ namespace SaveOurShip2
 				if (InstallBlueprintUtility.ExistingBlueprintFor(this) != null)
 				{
                     var mapComp = originMap.GetComponent<ShipMapComp>();
-                    var ship = mapComp.ShipsOnMap[((Building_ShipBridge)shipRoot).ShipIndex];
+                    var ship = mapComp.ShipsOnMap[mapComp.MapShipCells[shipRoot.Position].Item1];
                     if (atmospheric) //transit from/to space, pick landing site and set vars instead of moving
 					{
 						//ShipInteriorMod2.LaunchShip counterpart
@@ -56,15 +57,15 @@ namespace SaveOurShip2
 							mapComp = newMap.GetComponent<ShipMapComp>();
 							mapPar = transit;
 
-							//set vecs //td
-							//adj = ship.CenterShipOnMap();
-							//mapComp.MoveToVec = adj.Inverse();
+                            //set vecs //td
+                            //adj = ship.CenterShipOnMap();
+                            //mapComp.MoveToVec = adj.Inverse();
 
-							//move
-							ShipInteriorMod2.PlaceShip(ship, newMap, adj, false, true, fac);
-							//if (!originIsSpace)
-							//	newMap.weatherManager.TransitionTo(ResourceBank.WeatherDefOf.OuterSpaceWeather);
-						}
+                            //move
+                            ShipInteriorMod2.MoveShip(shipRoot, newMap, adj, fac, shipRotNum, includeRock);
+                            //if (!originIsSpace)
+                            //	newMap.weatherManager.TransitionTo(ResourceBank.WeatherDefOf.OuterSpaceWeather);
+                        }
 						else //to ground with originMap - spacehome
 						{
 							mapPar = (WorldObjectOrbitingShip)originMap.Parent;
@@ -129,8 +130,8 @@ namespace SaveOurShip2
 								}
 							}
 						}
-						ShipInteriorMod2.PlaceShip(ship, targetMap, InstallBlueprintUtility.ExistingBlueprintFor(this).Position - bottomLeftPos, false, true, fac);
-					}
+                        ShipInteriorMod2.MoveShip(shipRoot, targetMap, InstallBlueprintUtility.ExistingBlueprintFor(this).Position - bottomLeftPos, fac, shipRotNum, includeRock);
+                    }
 				}
 				if (!Destroyed)
 					Destroy(DestroyMode.Vanish);

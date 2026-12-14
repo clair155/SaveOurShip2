@@ -10,7 +10,6 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Text;
-using System.Threading.Tasks;
 using Unity.Collections;
 using UnityEngine;
 using Vehicles;
@@ -18,10 +17,8 @@ using Vehicles.Rendering;
 using Vehicles.World;
 using Verse;
 using Verse.AI;
-using Verse.Noise;
 using Verse.Sound;
 using static SaveOurShip2.ShipMapComp;
-using static Unity.Collections.AllocatorManager;
 using static Vehicles.LandingTargeter;
 
 namespace SaveOurShip2
@@ -1422,7 +1419,7 @@ namespace SaveOurShip2
 		public static void Postfix(RoofGrid __instance, int index, ref Color __result)
 		{
 			if (__instance.RoofAt(index) == ResourceBank.RoofDefOf.RoofShip)
-				__result = Color.clear;
+				__result = Color.blue;
 		}
 	}
 
@@ -1432,7 +1429,7 @@ namespace SaveOurShip2
 		public static void Postfix(Blueprint blue, ref bool __result)
 		{
 			var t = blue.Map.terrainGrid.TerrainAt(blue.Position);
-			if (t == ResourceBank.TerrainDefOf.FakeFloorInsideShip || t == ResourceBank.TerrainDefOf.FakeFloorInsideShipArchotech || t == ResourceBank.TerrainDefOf.FakeFloorInsideShipMech)
+			if (t == TerrainDefOf.Substructure || t == ResourceBank.TerrainDefOf.VGE_GravshipSubscaffold || t == ResourceBank.TerrainDefOf.FakeFloorInsideShipArchotech || t == ResourceBank.TerrainDefOf.FakeFloorInsideShipMech)
 			{
 				__result = false;
 			}
@@ -1477,7 +1474,7 @@ namespace SaveOurShip2
 						return false;
 					}
 
-					if (ShipInteriorMod2.IsRoofDefAirtight(def))
+					if (!ShipInteriorMod2.IsRoofDefAirtight(def) || def.defName == "VGE_VacBarrierRoof")
 						return true;
 					//Log.Message(String.Format("Overriding roof at {0}. Set shipRoofDef instead of {1}", cellIndex, def.defName));
 					___roofGrid[cellIndex] = ResourceBank.RoofDefOf.RoofShip;
@@ -3613,7 +3610,7 @@ namespace SaveOurShip2
 	[HarmonyPatch(typeof(CompRefuelable), "CompGetGizmosExtra")]
 	public static class CannotControlEnemyFuel
 	{
-		public static void Postfix(CompTempControl __instance, ref IEnumerable<Gizmo> __result)
+		public static void Postfix(CompRefuelable __instance, ref IEnumerable<Gizmo> __result)
 		{
 			if (__instance.parent.Faction != Faction.OfPlayer)
 				__result = new List<Gizmo>();

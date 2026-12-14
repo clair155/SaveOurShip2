@@ -2,6 +2,7 @@
 using PipeSystem;
 using RimWorld;
 using RimWorld.Planet;
+using SmashTools;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,6 +10,7 @@ using System.Text;
 using UnityEngine;
 using Verse;
 using Verse.AI;
+using Verse.Noise;
 
 namespace SaveOurShip2
 {
@@ -507,14 +509,12 @@ namespace SaveOurShip2
     [HarmonyPatch(typeof(Building_GravEngine), "OnCooldownGraphic", MethodType.Getter)]
     public static class OnCooldownGraphic
     {
-        public static bool Prefix(Building_GravEngine __instance, ref Graphic __result)
+        public static void Postfix(Building_GravEngine __instance, ref Graphic __result)
         {
-            if (__instance.def == ResourceBank.ThingDefOf.TempGravEngine)
+            if (__instance?.def == ResourceBank.ThingDefOf.TempGravEngine)
             {
-                __result = GraphicDatabase.Get<Graphic_Single>("Things/Filth/Trash/TrashA", ShaderDatabase.Cutout, new Vector2(0, 0), Color.white);
-                return false;
+                __result = __instance.Graphic;
             }
-            return true;
         }
     }
 
@@ -704,6 +704,39 @@ namespace SaveOurShip2
         public static bool Prefix()
         {
             return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(TerrainGrid), "SetFoundation")]
+    public static class ReplaceSubstructure
+    {
+        public static bool Prefix(TerrainGrid __instance, IntVec3 c, TerrainDef newTerr)
+        {
+            if (GravshipPlacementUtility.placingGravship)
+            {
+                return true;
+            }
+            if (newTerr == TerrainDefOf.Substructure)
+            {
+                if (!c.GetThingList(__instance.map).Any((Thing x) => x.TryGetComp<CompShipCachePart>()?.Props.Plating ?? false))
+                {
+                    Thing thing = ThingMaker.MakeThing(ResourceBank.ThingDefOf.ShipHullTile);
+                    thing.SetFaction(Faction.OfPlayer);
+                    GenSpawn.Spawn(thing, c, __instance.map);
+                    return false;
+                }
+            }
+            if (newTerr == ResourceBank.TerrainDefOf.VGE_GravshipSubscaffold)
+            {
+                if (!c.GetThingList(__instance.map).Any((Thing x) => x.TryGetComp<CompShipCachePart>()?.Props.Plating ?? false))
+                {
+                    Thing thing = ThingMaker.MakeThing(ResourceBank.ThingDefOf.ScaffoldTile);
+                    thing.SetFaction(Faction.OfPlayer);
+                    GenSpawn.Spawn(thing, c, __instance.map);
+                    return false;
+                }
+            }
+            return true;
         }
     }
 }

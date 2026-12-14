@@ -13,7 +13,7 @@ namespace SaveOurShip2
 			{
 				bool hasPlating = false;
 				bool hasRestrictedBay = false;
-				HasPlatingAndRestrictedBayFor(def, loc, map, out hasPlating, out hasRestrictedBay);
+				HasPlatingAndRestrictedBayFor(def, vec, map, out hasPlating, out hasRestrictedBay);
 				if (hasRestrictedBay)
 					return false;
 				if (!hasPlating)
@@ -28,7 +28,7 @@ namespace SaveOurShip2
 			hasRestrictedBay = false;
 			foreach (Thing t in location.GetThingList(map))
 			{
-				if (t is Building b && b.Faction == Faction.OfPlayer)
+                if (t is Building b && b.Faction == Faction.OfPlayer)
 				{
 					var shipPart = b.TryGetComp<CompShipCachePart>();
 					if (shipPart != null && (shipPart.Props.isPlating || (shipPart.Props.isHardpoint && def.defName.Contains("Turret"))))

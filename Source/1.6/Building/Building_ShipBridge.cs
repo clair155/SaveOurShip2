@@ -231,7 +231,9 @@ namespace SaveOurShip2
 						stringBuilder.AppendLine();
 						stringBuilder.AppendLine(TranslatorFormattedStringExtensions.Translate("SoS.StatsShipCombatRating", Ship.Threat));
 						stringBuilder.AppendLine(TranslatorFormattedStringExtensions.Translate("SoS.StatsShipCombatThrust", Ship.CurrentThrustRatio.ToString("F3")));
-						stringBuilder.AppendLine();
+                        stringBuilder.AppendLine(TranslatorFormattedStringExtensions.Translate("SoS.StatsShipCombatThrustMax", Ship.MaxThrustRatio.ToString("F3")));
+                        stringBuilder.AppendLine(TranslatorFormattedStringExtensions.Translate("SoS.StatsShipPerFuelUse", Ship.PerFuelUse.ToString("F1")));
+                        stringBuilder.AppendLine();
 						stringBuilder.AppendLine();
 						if (Map.IsSOS2Space())
 						{

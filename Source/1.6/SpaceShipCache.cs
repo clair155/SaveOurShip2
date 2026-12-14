@@ -182,13 +182,42 @@ namespace SaveOurShip2
 			get
 			{
 				float thrustRaw = 0f;
-				foreach (CompEngineTrail engineTrail in Engines.Where((CompEngineTrail x) => x.CanFire()))
+				foreach (CompEngineTrail engineTrail in Engines.Where((CompEngineTrail x) => x.CanFire() && x.active))
 				{
 					thrustRaw += engineTrail.PreciseThrust;
                 }
                 return 14 * thrustRaw * 500f / Mathf.Pow(MassSum, 1.2f);
             }
 		}
+        public float MaxThrustRatio
+        {
+            get
+            {
+                float thrustRaw = 0f;
+                foreach (CompEngineTrail engineTrail in Engines)
+                {
+                    thrustRaw += engineTrail.PreciseThrust;
+                }
+                return 14 * thrustRaw * 500f / Mathf.Pow(MassSum, 1.2f);
+            }
+        }
+        public float PerFuelUse
+        {
+            get
+            {
+                float fuelUse = 0f;
+                foreach (CompEngineTrail engineTrail in Engines)
+                {
+					float fuel = engineTrail.Props.fuelUse;
+                    if (engineTrail.PodFueled)
+					{
+						fuel *= 2;
+                    }
+                    fuelUse += fuel / MaxThrustRatio;
+                }
+                return fuelUse;
+            }
+        }
         public int Rot => Engines.First().parent.Rotation.AsInt;
 		public bool IsWreck => Core == null; //not a real ship
 		public bool IsStuck => IsWreck || Bridges.All(b => b.TacCon) || Engines.NullOrEmpty(); //ship but cant move on its own
@@ -495,7 +524,7 @@ namespace SaveOurShip2
 		{
 			float fuelHad = 0f;
             List<PipeNet> lastPipeNets = new List<PipeNet>();
-            foreach (CompEngineTrail engine in Engines.Where(e => !e.Props.energy && (!atmospheric || e.Props.takeOff)))
+            foreach (CompEngineTrail engine in Engines.Where(e => !e.Props.energy && (!atmospheric || e.Props.takeOff) && e.parent.TryGetComp<CompGravshipThruster>(out CompGravshipThruster compThruster) && compThruster.CanBeActive))
 			{
 				fuelHad += engine.refuelComp.Fuel;
 				if (engine.refuelComp.Props.fuelFilter.AllowedThingDefs.Contains(ResourceBank.ThingDefOf.ShuttleFuelPods))
@@ -855,7 +884,13 @@ namespace SaveOurShip2
 				foreach (IntVec3 vec in current) //do all of the current corePath
 				{
 					mapComp.MapShipCells[vec] = new Tuple<int, int>(Index, path); //add new vec, index, corepath
-					foreach (Thing t in vec.GetThingList(Map))
+                    TerrainDef terrainDef = Map.terrainGrid.FoundationAt(vec);
+                    if (terrainDef?.defName == "FakeFloorInsideShip")
+                    {
+						Map.terrainGrid.RemoveFoundation(vec, false);
+                        Map.terrainGrid.SetFoundation(vec, TerrainDefOf.Substructure);
+                    }
+                    foreach (Thing t in vec.GetThingList(Map))
 					{
 						if (t is Building b)
 						{
@@ -1246,6 +1281,7 @@ namespace SaveOurShip2
                     {
                         engine.DeSpawn();
 						GravEngines.Remove(engine);
+						Log.Message("engine de spawn");
                     }
                 }
                 ShipInteriorMod2.AfterPlaceFlag = false;

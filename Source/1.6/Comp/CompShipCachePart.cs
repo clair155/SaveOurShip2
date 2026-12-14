@@ -129,12 +129,6 @@ namespace SaveOurShip2
 				}
 				return;
 			}
-			//proper parts
-			isTile = parent.def == ResourceBank.ThingDefOf.ShipHullTile;
-			isMechTile = parent.def == ResourceBank.ThingDefOf.ShipHullTileMech;
-			isArchoTile = parent.def == ResourceBank.ThingDefOf.ShipHullTileArchotech;
-			isFoamTile = parent.def == ResourceBank.ThingDefOf.ShipHullfoamTile;
-			isWreckTile = parent.def == ResourceBank.ThingDefOf.ShipHullTileWrecked;
 			if (!respawningAfterLoad && Props.AnyPart)
 			{
 				if (!parent.BeingTransportedOnGravship)
@@ -153,7 +147,7 @@ namespace SaveOurShip2
 			{
 				return;
 			}
-			if (Props.roof)
+			if (Props.roof && !respawningAfterLoad)
 			{
 				foreach (IntVec3 pos in cellsUnder) //set roof
 				{
@@ -332,39 +326,42 @@ namespace SaveOurShip2
 		public override void PostDeSpawn(Map map, DestroyMode mode = DestroyMode.Vanish) //proper parts only - terrain, roof removal, foam replacers
 		{
 			base.PostDeSpawn(map, mode);
-			if (parent.BeingTransportedOnGravship || !Props.Hull)
-				return;
+            if (!Props.AnyPart && !Props.isCorner)
+                return;
 
-			foreach (IntVec3 pos in cellsUnder)
+            if (parent.BeingTransportedOnGravship || Props.Plating)
 			{
-                ThingDef thingDef;
-                if (Props.archotech)
+                foreach (IntVec3 pos in cellsUnder)
                 {
-                    thingDef = ResourceBank.ThingDefOf.ShipHullTileArchotech;
-                }
-                else if (Props.mechanoid)
-                {
-                    thingDef = ResourceBank.ThingDefOf.ShipHullTileMech;
-                }
-                else if (Props.foam)
-                {
-                    thingDef = ResourceBank.ThingDefOf.ShipHullfoamTile;
-                }
-                else if (Props.wreckage)
-                {
-                    thingDef = ResourceBank.ThingDefOf.ShipHullTileWrecked;
-                }
-                else
-                {
-                    thingDef = ResourceBank.ThingDefOf.ShipHullTile;
-                }
-                Thing thing = ThingMaker.MakeThing(thingDef);
-                if (pos.GetFirstBuilding(map) == null)
-                {
-                    GenSpawn.Spawn(thing, pos, map);
+                    bool stillHasTile = false;
+                    foreach (Thing t in pos.GetThingList(map))
+                    {
+                        var shipComp = t.TryGetComp<CompShipCachePart>();
+                        if (shipComp != null && (shipComp.Props.isPlating || shipComp.Props.isHardpoint))
+                        {
+                            stillHasTile = true;
+                            break;
+                        }
+                    }
+                    if (!stillHasTile)
+                    {
+						if (!parent.BeingTransportedOnGravship)
+						{
+                            while (map.terrainGrid.CanRemoveTopLayerAt(pos) || map.terrainGrid.CanRemoveFoundationAt(pos))
+                            {
+                                map.terrainGrid.RemoveTopLayer(pos, false);
+                            }
+						}
+						else
+						{
+                            map.terrainGrid.RemoveTopLayer(pos, false);
+                        }
+                        if (Props.roof)
+                            map.roofGrid.SetRoof(pos, null);
+                    }
                 }
             }
-		}
+        }
 		public override void PostDraw()
 		{
 			base.PostDraw();
@@ -419,13 +416,15 @@ namespace SaveOurShip2
 					map.terrainGrid.SetTerrain(v, ResourceBank.TerrainDefOf.FakeFloorInsideShipFoam);
 				else if (Props.wreckage)
 					map.terrainGrid.SetTerrain(v, ResourceBank.TerrainDefOf.ShipWreckageTerrain);
-				else
-					map.terrainGrid.SetTerrain(v, ResourceBank.TerrainDefOf.FakeFloorInsideShip);
+                else if (parent.def == ResourceBank.ThingDefOf.ScaffoldTile)
+                    map.terrainGrid.SetFoundation(v, ResourceBank.TerrainDefOf.VGE_GravshipSubscaffold);
+                else
+					map.terrainGrid.SetFoundation(v, TerrainDefOf.Substructure);
 			}
 		}
 		public virtual void RemoveOtherTerrain(IntVec3 v)
 		{
-			if (map.terrainGrid.TerrainAt(v).layerable && map.terrainGrid.TerrainAt(v) != ResourceBank.TerrainDefOf.FakeFloorInsideShipArchotech && map.terrainGrid.TerrainAt(v) != ResourceBank.TerrainDefOf.FakeFloorInsideShipMech && map.terrainGrid.TerrainAt(v) != ResourceBank.TerrainDefOf.FakeFloorInsideShipFoam && map.terrainGrid.TerrainAt(v) != ResourceBank.TerrainDefOf.ShipWreckageTerrain && map.terrainGrid.TerrainAt(v) != ResourceBank.TerrainDefOf.FakeFloorInsideShip)
+			if (map.terrainGrid.TerrainAt(v).layerable && map.terrainGrid.TerrainAt(v) != ResourceBank.TerrainDefOf.FakeFloorInsideShipArchotech && map.terrainGrid.TerrainAt(v) != ResourceBank.TerrainDefOf.FakeFloorInsideShipMech && map.terrainGrid.TerrainAt(v) != ResourceBank.TerrainDefOf.FakeFloorInsideShipFoam && map.terrainGrid.TerrainAt(v) != ResourceBank.TerrainDefOf.ShipWreckageTerrain && map.terrainGrid.TerrainAt(v) != TerrainDefOf.Substructure && map.terrainGrid.TerrainAt(v) != ResourceBank.TerrainDefOf.VGE_GravshipSubscaffold)
 			{
 				map.terrainGrid.RemoveTopLayer(v);
 			}
