@@ -326,6 +326,7 @@ namespace SaveOurShip2
 			Scribe_Values.Look<bool>(ref Takeoff, "Takeoff");
 			Scribe_Values.Look<bool>(ref Hovering, "Hovering", false);
 			Scribe_Values.Look<bool>(ref Approaching, "Approaching", false);
+			Scribe_Values.Look<bool>(ref LandingRitualOffered, "LandingRitualOffered", false);
 			Scribe_Values.Look<bool>(ref Crashing, "Crashing", false);
 			Scribe_Deep.Look<MapDodgeAbility>(ref dodgeAbility, "dodgeAbility");
 			if (dodgeAbility == null && Scribe.mode == LoadSaveMode.PostLoadInit)
@@ -507,6 +508,9 @@ namespace SaveOurShip2
 		public SpaceShipCache Ship; //ship that is launching to this map, set until the takeoff cutscene is over, the game can not be saved in that time
 		public bool Hovering = false; //low orbit
 		public bool Approaching = false; //on the way to MoveToMap
+		public bool LandingRitualOffered = false; //its dialog opens once on each approach, the pilot console has a button for it after that
+		private IEnumerable<LordJob_Ritual> LandingRituals => map.lordManager.lords.Select(l => l.LordJob).OfType<LordJob_Ritual>().Where(r => r.selectedTarget.Thing is Building_ShipBridge { RitualArrive: true });
+		public bool LandingRitualRunning => LandingRituals.Any();
 		public bool Crashing = false; //no working engine in transit, falling to the ground
 		public bool IsGraveOriginInCombat
 		{
@@ -648,6 +652,8 @@ namespace SaveOurShip2
 		{
 			if (Crashing || ShipMapState != ShipMapState.inTransit)
 				return;
+			foreach (LordJob_Ritual ritual in LandingRituals.ToList())
+				ritual.ApplyOutcome(0f, showFinishedMessage: false, showFailedMessage: false, cancelled: true);
 			MapFullStop();
 			Crashing = true;
 			mapParent.outputLevel = 2;
@@ -2460,7 +2466,7 @@ namespace SaveOurShip2
 			 * from ground to orbit: gravship takeoff, the ship is placed on a new spacehome that flies up (ShipInteriorMod2.LaunchShip)
 			 * from ground with a spacehome in orbit: no transit, the ship lands on the spacehome like a gravship
 			 * from orbit to ground: the map flies down, if there is anything else on it the ship is moved to a temp map first (SpaceShipCache.TryApproachingToMap)
-			 * the landing ritual can be held close to the ground, the ship lands like a gravship after it or at the target
+			 * the dialog of the landing ritual opens close to the ground, the ship lands like a gravship after it or at the target
 			 * no ship can move: fall to the ground until engines work again, crash on MoveToMap or on a new map near the ship
 			*/
 			if (ShipsOnMap.NullOrEmpty()) //all ships are gone
@@ -2476,17 +2482,21 @@ namespace SaveOurShip2
 				return;
 			}
 
-			if (EnginesOn && mapParent.outputLevel != 1 && mapParent.InSlowDown)
+			if (EnginesOn && mapParent.InSlowDown)
 			{
-				mapParent.outputLevel = 1;
-				if (Approaching)
+				if (mapParent.outputLevel != 1)
 				{
+					mapParent.outputLevel = 1;
+					Messages.Message("SoS.SpeedDownForLanding".Translate(), MessageTypeDefOf.NeutralEvent);
+				}
+				if (Approaching && !LandingRitualOffered)
+				{
+					LandingRitualOffered = true;
 					Building_ShipBridge bridge = MainShip.Bridges.FirstOrDefault(b => b.TryGetComp<CompPilotConsole>()?.engine != null);
 					if (bridge != null)
 						ShipInteriorMod2.BeginLaunchRitual(bridge, true);
+					return; //do not land in the same tick, the ritual dialog is open now
 				}
-				Messages.Message("SoS.SpeedDownForLanding".Translate(), MessageTypeDefOf.NeutralEvent);
-				return; //do not land in the same tick, the ritual dialog is open now
 			}
 
 			if (Vector3.Distance(mapParent.targetDrawPos, mapParent.drawPos) > 0.5f)
@@ -2494,7 +2504,15 @@ namespace SaveOurShip2
 
 			if (Approaching || Crashing) //ground reached
 			{
-				LandShip();
+				if (Crashing)
+				{
+					LandShip();
+				}
+				else if (!LandingRitualRunning) //the ritual lands the ship at its end
+				{
+					ShipInteriorMod2.LandWithoutRitual(MainShip.GravEngine);
+					LandShip();
+				}
 			}
 			else if (FlyingToOrbit) //orbit reached
 			{

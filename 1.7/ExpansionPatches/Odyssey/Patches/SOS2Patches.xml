@@ -1520,6 +1520,14 @@
                 </value>
             </li>
 
+            <!-- the start ships need room for a small engine, see GravshipStartParts -->
+            <li Class="PatchOperationReplace">
+                <xpath>Defs/ThingDef[defName="VGE_GravjumperEngine"]/statBases/SubstructureSupport</xpath>
+                <value>
+                <SubstructureSupport>115</SubstructureSupport>
+                </value>
+            </li>
+
         </operations>
         </match>
     </Operation>

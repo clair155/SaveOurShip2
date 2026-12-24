@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+	<!-- Only the texts of the landing dialog, the rest of this mod has no Japanese texts -->
+	<SoS.LandingRitual>着陸の儀式</SoS.LandingRitual>
+	<SoS.LandingRitualDesc>{0}を{1}に着陸させます.\n\nパイロットと副操縦士が船を降下させます.うまくいくほど,次に発進できるまでの時間が短くなり,事故の危険も下がります.着陸する場所は儀式のあとで選びます.\n\n儀式をしない場合,船はあとで自動的に着陸し,発進したときの品質が使われます.</SoS.LandingRitualDesc>
+	<SoS.LandingRitualBegin>着陸する</SoS.LandingRitualBegin>
+	<SoS.LandingRitualBegun>着陸の儀式が始まりました.</SoS.LandingRitualBegun>
+	<SoS.LandingRitualCancel>着陸の儀式を中止</SoS.LandingRitualCancel>
+	<SoS.LandingRitualCancelDesc>着陸の儀式をいますぐ中止します.船が着陸するまでは,もう一度始められます.</SoS.LandingRitualCancelDesc>
+	<SoS.LandingRitualCancelConfirm>本当に着陸の儀式を中止しますか?</SoS.LandingRitualCancelConfirm>
+	<SoS.LandingRitualInterrupted>着陸の儀式が中断されました.船はそのまま飛び続け,あとで自動的に着陸します.</SoS.LandingRitualInterrupted>
+</LanguageData>

@@ -395,6 +395,7 @@ namespace SaveOurShip2
 			transitComp.BurnTimer = Find.TickManager.TicksGame;
 			transitComp.PrevTile = originTile;
 			transitComp.Approaching = true;
+			transitComp.LandingRitualOffered = false;
 			transitComp.StartTransit();
 			Building_ShipBridge root = transitComp.MapRootListAll.FirstOrDefault();
 			if (root != null)
@@ -779,6 +780,17 @@ namespace SaveOurShip2
 			}
 			Log.Message($"Ship crash happened, explosions: {explosionCount}, damaged pawns: {damgedPawnCount}");
 			WeBeCrashing = 0;
+		}
+		public bool FellToGround = false; //landed without a working engine, the damage comes on the next tick when the ship is in place
+		//breaks the hull in a few places, about a tenth of the ship. CrashShip is for wrecks and leaves almost nothing
+		private void FallDamage()
+		{
+			FellToGround = false;
+			foreach (IntVec3 c in OuterCells())
+			{
+				if (Rand.Chance(0.1f))
+					GenExplosion.DoExplosion(c, Map, Rand.Range(1.9f, 3.9f), DamageDefOf.Bomb, null, 100);
+			}
 		}
 		//AI
 		public void PurgeCheck()
@@ -1297,6 +1309,8 @@ namespace SaveOurShip2
 					CrashShip();
 				}
 			}
+			else if (FellToGround)
+				FallDamage();
 			//if wreck, move to grave
 			else if (IsWreck && mapComp.ShipMapState == ShipMapState.inCombat && mapComp.MapEnginePower != 0)
 			{

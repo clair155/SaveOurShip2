@@ -85,6 +85,7 @@ namespace SaveOurShip2
 			public static ThingDef Apparel_SpaceSurvivalBelt;
 			public static ThingDef MechaniteFire;
 			public static ThingDef ShipArchotechSpore;
+			public static ThingDef Ship_Engine_Small;
 			public static ThingDef ShipArchotechPillarB;
 			public static ThingDef ShipArchotechPillarC;
 			public static ThingDef ShipArchotechPillarD;

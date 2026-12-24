@@ -21,6 +21,7 @@ namespace SaveOurShip2
 		//set when the launch ritual starts, used by its outcome
 		public bool ArriveShipFlag = false; //ship goes to MoveToMap of its map, else to orbit
 		public bool HoverShipFlag = false; //ship stops below the orbit
+		public bool CrashShipFlag = false; //the ship that lands next fell down and takes damage
 		public bool SkipLandingCutscene = false; //the gravship that lands next only moves on its map
 		// If player had already had space map, for tutorial-ish letter.
 		private bool hadSpaceMap = false;
@@ -175,6 +176,7 @@ namespace SaveOurShip2
 			Scribe_Values.Look<bool>(ref difficultyLetterShown, "difficultyDialogShown");
 			Scribe_Values.Look<bool>(ref ArriveShipFlag, "ArriveShipFlag", false);
 			Scribe_Values.Look<bool>(ref HoverShipFlag, "HoverShipFlag", false);
+			Scribe_Values.Look<bool>(ref CrashShipFlag, "CrashShipFlag", false);
 			Scribe_Values.Look<bool>(ref SkipLandingCutscene, "SkipLandingCutscene", false);
 			Scribe_Deep.Look<WeaponGroupManager>(ref weaponGroups, "weaponGroups");
 			if (weaponGroups == null)

@@ -17,6 +17,10 @@ namespace SaveOurShip2
 		[MayRequire("vanillaexpanded.gravship")]
 		public static ThingDef VGE_Astrofuel;
 		[MayRequire("vanillaexpanded.gravship")]
+		public static ThingDef VGE_HiddenAstrofuelPipe;
+		[MayRequire("vanillaexpanded.gravship")]
+		public static ThingDef VGE_AuxiliaryAstrofuelTank;
+		[MayRequire("vanillaexpanded.gravship")]
 		public static DamageDef VGE_AstrofireDamage;
 		[MayRequire("vanillaexpanded.gravship")]
 		public static PreceptDef VGE_GravjumperLaunch;

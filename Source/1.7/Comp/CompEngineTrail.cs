@@ -25,11 +25,13 @@ namespace SaveOurShip2
 		{
 			get { return props as CompProps_EngineTrail; }
 		}
-		//fuel for a second of burn, depends on the output level of the ship and on its thrust/weight ratio
+		//fuel for a second of burn, depends on the output level of the ship and on its thrust/weight ratio. Fixed in combat
 		public virtual float FuelUse
 		{
             get
             {
+				if (mapComp?.ShipMapState == ShipMapState.inCombat)
+					return Props.fuelUse * 0.2f; //the tanks are smaller than in Save Our Ship 2, with this they last about as long in a battle
 				float fuelFactor = 1f;
 				float ratio = 1f;
 				if (parent.Map?.Parent is WorldObjectOrbitingShip wo)

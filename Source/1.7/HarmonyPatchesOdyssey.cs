@@ -6,6 +6,7 @@ using RimWorld;
 using RimWorld.Planet;
 using UnityEngine;
 using Verse;
+using Verse.Sound;
 
 namespace SaveOurShip2
 {
@@ -261,6 +262,12 @@ namespace SaveOurShip2
 				}
 				if (ShipInteriorMod2.HoverShipFlag)
 					targetMapComp.Hovering = true;
+				if (ShipInteriorMod2.CrashShipFlag)
+				{
+					SpaceShipCache crashed = ShipInteriorMod2.GetShipFromGrav(gravship.Engine);
+					if (crashed != null)
+						crashed.FellToGround = true;
+				}
 				if (targetMapComp.ShipMapState != ShipMapState.inTransit)
 					targetMapComp.MapFullStop();
 			}
@@ -412,6 +419,77 @@ namespace SaveOurShip2
 
 	//---- launch ritual
 
+	//the landing uses the ritual of the launch, its texts ("gravship launch has begun", "cancel gravship launch") would be wrong for it
+	[HarmonyPatch(typeof(RitualBehaviorWorker), "PostExecute")]
+	public static class LandingRitualBegunMessage
+	{
+		public static bool Prefix(TargetInfo target)
+		{
+			if (!LandingRitualCancelText.IsLanding(target))
+				return true;
+			Messages.Message("SoS.LandingRitualBegun".Translate(), target, MessageTypeDefOf.NeutralEvent);
+			return false;
+		}
+	}
+
+	[HarmonyPatch(typeof(LordJob_Ritual), "GetReport")]
+	public static class LandingRitualReport
+	{
+		public static void Postfix(LordJob_Ritual __instance, ref string __result)
+		{
+			if (LandingRitualCancelText.IsLanding(__instance.selectedTarget))
+				__result = "LordReportAttending".Translate("SoS.LandingRitual".Translate().Resolve().UncapitalizeFirst());
+		}
+	}
+
+	[HarmonyPatch(typeof(LordJob_Ritual), "RitualLabel", MethodType.Getter)]
+	public static class LandingRitualLabel
+	{
+		public static void Postfix(LordJob_Ritual __instance, ref string __result)
+		{
+			if (LandingRitualCancelText.IsLanding(__instance.selectedTarget))
+				__result = "SoS.LandingRitual".Translate();
+		}
+	}
+
+	[HarmonyPatch(typeof(LordJob_Ritual), "ApplyOutcome")]
+	public static class LandingRitualCanceledMessage
+	{
+		static readonly System.Reflection.MethodInfo RitualFinished = AccessTools.Method(typeof(LordJob_Ritual), "RitualFinished");
+
+		public static void Prefix(LordJob_Ritual __instance, float progress, ref bool showFailedMessage, bool cancelled)
+		{
+			if (showFailedMessage && !__instance.ended && LandingRitualCancelText.IsLanding(__instance.selectedTarget) && !(bool)RitualFinished.Invoke(__instance, new object[] { progress, cancelled }))
+			{
+				showFailedMessage = false;
+				Messages.Message("SoS.LandingRitualInterrupted".Translate(), MessageTypeDefOf.NegativeEvent);
+			}
+		}
+	}
+
+	[HarmonyPatch(typeof(LordJob_Ritual), "GetCancelGizmo")]
+	public static class LandingRitualCancelText
+	{
+		public static bool IsLanding(TargetInfo target)
+		{
+			return target.Thing is Building_ShipBridge { RitualArrive: true } bridge && (bridge.mapComp?.Approaching ?? false);
+		}
+
+		public static void Postfix(LordJob_Ritual __instance, Gizmo __result)
+		{
+			if (__result is Command_Action command && IsLanding(__instance.selectedTarget))
+			{
+				command.defaultLabel = "SoS.LandingRitualCancel".Translate();
+				command.defaultDesc = "SoS.LandingRitualCancelDesc".Translate();
+				command.action = () =>
+				{
+					Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation("SoS.LandingRitualCancelConfirm".Translate(), __instance.Cancel));
+					SoundDefOf.Tick_Low.PlayOneShotOnCamera();
+				};
+			}
+		}
+	}
+
 	//the ritual launches the ship to its own space map, or lands or docks it if it goes to another map
 	[HarmonyPatch(typeof(RitualOutcomeEffectWorker_GravshipLaunch), "Apply")]
 	public static class ReplaceRitualOutcome
@@ -423,7 +501,7 @@ namespace SaveOurShip2
 			Building_GravEngine engine = bridge.TryGetComp<CompPilotConsole>()?.engine;
 			if (progress < 1f || engine == null)
 			{
-				Messages.Message("GravshipLaunchInterrupted".Translate(), MessageTypeDefOf.NegativeEvent);
+				Messages.Message((LandingRitualCancelText.IsLanding(jobRitual.selectedTarget) ? "SoS.LandingRitualInterrupted" : "GravshipLaunchInterrupted").Translate(), MessageTypeDefOf.NegativeEvent);
 				return false;
 			}
 			float quality = __instance.GetQuality(jobRitual, progress);
@@ -445,7 +523,7 @@ namespace SaveOurShip2
 		public static void Arrive(Building_ShipBridge bridge)
 		{
 			ShipMapComp mapComp = bridge.Map?.GetComponent<ShipMapComp>();
-			if (mapComp == null) //landed without waiting for the ritual
+			if (mapComp == null || mapComp.Crashing) //landed without waiting for the ritual, or falls down now
 				return;
 			if (mapComp.Approaching)
 			{

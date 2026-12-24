@@ -740,6 +740,14 @@ Successful dodge means miss by a lot, projectile doesn't even enter target map.<
 	<SoS.HoveringShip>Hover ship</SoS.HoveringShip>
 	<SoS.HoveringShipDesc>Start the ship hover sequence with the current configuration. Ship will hover over the surface, it's useful if you intend to land at locations on the planet.</SoS.HoveringShipDesc>
 	<SoS.SpeedDownForLanding>Speed slowed down as approaching the destination.</SoS.SpeedDownForLanding>
+	<SoS.LandingRitual>Landing ritual</SoS.LandingRitual>
+	<SoS.LandingRitualDesc>Land {0} at {1}.\n\nThe pilot and the copilot bring the ship down. The better they do, the sooner the ship can launch again and the lower the risk of an incident. You choose the landing place after the ritual.\n\nWithout the ritual, the ship lands on its own later, with the quality of its launch.</SoS.LandingRitualDesc>
+	<SoS.LandingRitualBegin>Land</SoS.LandingRitualBegin>
+	<SoS.LandingRitualBegun>The landing ritual has begun.</SoS.LandingRitualBegun>
+	<SoS.LandingRitualCancel>Cancel landing ritual</SoS.LandingRitualCancel>
+	<SoS.LandingRitualCancelDesc>End the landing ritual immediately. You can start it again until the ship lands.</SoS.LandingRitualCancelDesc>
+	<SoS.LandingRitualCancelConfirm>Are you sure you want to cancel the landing ritual?</SoS.LandingRitualCancelConfirm>
+	<SoS.LandingRitualInterrupted>The landing ritual was interrupted. The ship keeps flying and lands on its own later.</SoS.LandingRitualInterrupted>
 	
 	<!-- Stashed ship quest -->
 	<SoS.StashedShip.RequestOptionParent>Request stashed ship location</SoS.StashedShip.RequestOptionParent>

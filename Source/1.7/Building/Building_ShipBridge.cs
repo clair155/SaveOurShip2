@@ -314,6 +314,19 @@ namespace SaveOurShip2
 						icon = ContentFinder<Texture2D>.Get("UI/Commands/DesirePower", true),
 						disabled = !mapComp.EnginesOn || orbitingShip.InSlowDown
 					};
+					//the dialog was closed or the ritual was interrupted
+					if (mapComp.Approaching && mapComp.LandingRitualOffered && !mapComp.Crashing && this.TryGetComp<CompPilotConsole>()?.engine != null)
+					{
+						yield return new Command_Action
+						{
+							groupable = false,
+							action = delegate { ShipInteriorMod2.BeginLaunchRitual(this, true); },
+							defaultLabel = "SoS.LandingRitual".Translate(),
+							defaultDesc = "SoS.LandingRitualDesc".Translate(Ship.Name, mapComp.MoveToMap?.Parent.LabelCap ?? ""),
+							icon = ContentFinder<Texture2D>.Get("UI/Land_Ship"),
+							disabled = mapComp.LandingRitualRunning
+						};
+					}
 				}
 				if (Ship.Pods.Any())
 				{

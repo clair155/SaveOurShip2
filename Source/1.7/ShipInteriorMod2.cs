@@ -223,6 +223,12 @@ namespace SaveOurShip2
 			set { if (WorldComp != null) WorldComp.HoverShipFlag = value; }
 		}
 
+		public static bool CrashShipFlag
+		{
+			get => WorldComp?.CrashShipFlag ?? false;
+			set { if (WorldComp != null) WorldComp.CrashShipFlag = value; }
+		}
+
 		public static bool SkipLandingCutscene
 		{
 			get => WorldComp?.SkipLandingCutscene ?? false;
@@ -2584,7 +2590,10 @@ namespace SaveOurShip2
 			bridge.RitualArrive = arrive; //no flags yet, the window can be closed and other ships can move during the ritual
 			bridge.RitualHover = hover;
 			//not with ShowRitualBeginWindow, there Vanilla Gravship Expanded asks for a destination tile first
-			Find.WindowStack.Add(ritual.GetRitualBeginWindow(bridge));
+			Window window = ritual.GetRitualBeginWindow(bridge);
+			if (arrive && bridge.mapComp.Approaching && window is Dialog_BeginGravshipLaunch launch)
+				window = new Dialog_BeginShipLanding(launch);
+			Find.WindowStack.Add(window);
 		}
 		public static void LaunchShip(Building_ShipBridge bridge, bool hovering) //make new spacehome, move ship to it and transit to orbit
 		{
@@ -3452,6 +3461,7 @@ namespace SaveOurShip2
 			LaunchShipFlag = false;
 			ArriveShipFlag = false;
 			HoverShipFlag = false;
+			CrashShipFlag = false;
 		}
 		//moves the ship as a gravship, vec is the shift of the ship like in MoveShip
 		public static void PlaceShip(SpaceShipCache ship, Map targetMap, IntVec3 vec)
@@ -3494,6 +3504,7 @@ namespace SaveOurShip2
 			MoveShipFlag = true;
 			ArriveShipFlag = !sameMap;
 			HoverShipFlag = false;
+			CrashShipFlag = !sameMap && sourceMap.GetComponent<ShipMapComp>().Crashing;
 			shipOriginMap = null;
 			Gravship gravship = PickUpShip(ship);
 			if (gravship == null)
@@ -3503,7 +3514,7 @@ namespace SaveOurShip2
 				return;
 			}
 			Building_GravEngine engine = gravship.Engine;
-			if (sameMap || sourceMap.GetComponent<ShipMapComp>().Crashing)
+			if (sameMap || CrashShipFlag)
 				engine.launchInfo = new LaunchInfo();
 			else if (engine.launchInfo == null)
 				engine.launchInfo = new LaunchInfo { quality = 0.05f };
@@ -3568,6 +3579,14 @@ namespace SaveOurShip2
 				ResetMoveFlags(); //they would stay on until a game is loaded
 				throw;
 			}
+		}
+		//the quality of the launch counts, its incident was used up when the ship reached orbit
+		public static void LandWithoutRitual(Building_GravEngine engine)
+		{
+			if (engine == null) //captured ship
+				return;
+			engine.launchInfo ??= new LaunchInfo { quality = 0.05f };
+			engine.launchInfo.doNegativeOutcome = Rand.Chance(GravshipUtility.NegativeLandingOutcomeFromQuality(engine.launchInfo.quality));
 		}
 		//same as after the landing cutscene, for a ship that is placed without it
 		private static void LandingEnded(WorldComponent_GravshipController controller, Gravship gravship, Map map, bool outcome)
