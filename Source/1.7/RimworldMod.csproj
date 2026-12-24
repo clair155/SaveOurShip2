@@ -40,6 +40,7 @@
 		<Compile Remove="Comp\CompEngineTrailEnergy.cs" />
 		<Compile Remove="Comp\CompGravshipConversion.cs" />
 		<Compile Remove="Alert\AlertMovementBlocked.cs" />
+		<!-- replaced: mechanites are a VEF fire now, and life support is the oxygen pump of Vanilla Gravship Expanded -->
 		<Compile Remove="Alert_MechanitesInHomeArea.cs" />
 		<Compile Remove="CompProps\CompProps_LifeSupport.cs" />
 		<Compile Remove="Comp\CompShipLifeSupport.cs" />

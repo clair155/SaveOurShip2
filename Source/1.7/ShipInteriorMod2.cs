@@ -207,62 +207,26 @@ namespace SaveOurShip2
 
 		public static bool LaunchShipFlag
 		{
-			get
-			{
-				return WorldComp?.LaunchShipFlag ?? false;
-			}
-			set
-			{
-				if (WorldComp != null)
-				{
-					WorldComp.LaunchShipFlag = value;
-				}
-			}
+			get => WorldComp?.LaunchShipFlag ?? false;
+			set { if (WorldComp != null) WorldComp.LaunchShipFlag = value; }
 		}
 
 		public static bool ArriveShipFlag
 		{
-			get
-			{
-				return WorldComp?.ArriveShipFlag ?? false;
-			}
-			set
-			{
-				if (WorldComp != null)
-				{
-					WorldComp.ArriveShipFlag = value;
-				}
-			}
+			get => WorldComp?.ArriveShipFlag ?? false;
+			set { if (WorldComp != null) WorldComp.ArriveShipFlag = value; }
 		}
 
 		public static bool HoverShipFlag
 		{
-			get
-			{
-				return WorldComp?.HoverShipFlag ?? false;
-			}
-			set
-			{
-				if (WorldComp != null)
-				{
-					WorldComp.HoverShipFlag = value;
-				}
-			}
+			get => WorldComp?.HoverShipFlag ?? false;
+			set { if (WorldComp != null) WorldComp.HoverShipFlag = value; }
 		}
 
 		public static bool SkipLandingCutscene
 		{
-			get
-			{
-				return WorldComp?.SkipLandingCutscene ?? false;
-			}
-			set
-			{
-				if (WorldComp != null)
-				{
-					WorldComp.SkipLandingCutscene = value;
-				}
-			}
+			get => WorldComp?.SkipLandingCutscene ?? false;
+			set { if (WorldComp != null) WorldComp.SkipLandingCutscene = value; }
 		}
 
 		// When umlocking all ships, set crew limit to spawn, as player is more likely to be able to handle destroyer (not intended as starting ship)
@@ -663,58 +627,23 @@ namespace SaveOurShip2
 
 		private static void PowerBuildings(Dictionary<Thing, Thing> connectParents, Dictionary<Thing, bool> poweredOn)
 		{
-			using (new ProfilerBlock("Power"))
+			foreach (KeyValuePair<Thing, Thing> connection in connectParents)
 			{
-				Thing value;
-				foreach (KeyValuePair<Thing, Thing> connectParent in connectParents)
-				{
-					connectParent.Deconstruct(out var key, out value);
-					Thing thing = key;
-					Thing thing2 = value;
-					if (thing2 != null && thing2.Spawned)
-					{
-						PowerConnectionMaker.DisconnectFromPowerNet(thing.TryGetComp<CompPower>());
-						thing.TryGetComp<CompPower>().ConnectToTransmitter(thing2.TryGetComp<CompPower>());
-					}
-				}
-				foreach (KeyValuePair<Thing, bool> item in poweredOn)
-				{
-					item.Deconstruct(out value, out var value2);
-					Thing thing3 = value;
-					bool powerOn = value2;
-					thing3.TryGetComp<CompPowerTrader>().PowerOn = powerOn;
-					// Buildings that were off only for lack of power keep their switch on
-					if (powerOn && thing3.TryGetComp<CompPowerTrader>().flickableComp != null)
-					{
-						thing3.TryGetComp<CompPowerTrader>().flickableComp.SwitchIsOn = powerOn;
-						thing3.TryGetComp<CompPowerTrader>().flickableComp.wantSwitchOn = powerOn;
-					}
-				}
+				if (connection.Value == null || !connection.Value.Spawned)
+					continue;
+				CompPower power = connection.Key.TryGetComp<CompPower>();
+				PowerConnectionMaker.DisconnectFromPowerNet(power);
+				power.ConnectToTransmitter(connection.Value.TryGetComp<CompPower>());
 			}
-		}
-
-		private static IEnumerable<RoomTemperatureVacuum.Data> RoomTemperatures(List<RoomTemperatureVacuum> roomTemperatures)
-		{
-			foreach (RoomTemperatureVacuum roomTemperature in roomTemperatures)
+			foreach (KeyValuePair<Thing, bool> state in poweredOn)
 			{
-				yield return new RoomTemperatureVacuum.Data
+				CompPowerTrader power = state.Key.TryGetComp<CompPowerTrader>();
+				power.PowerOn = state.Value;
+				// Buildings that were off only for lack of power keep their switch on
+				if (state.Value && power.flickableComp != null)
 				{
-					local = roomTemperature.roomCell,
-					temperature = roomTemperature.temperature,
-					vacuum = roomTemperature.vacuum
-				};
-			}
-		}
-
-		private static void ApplyTemperatureVacuumFromBase(IEnumerable<RoomTemperatureVacuum.Data> roomTemperatures, Map map)
-		{
-			foreach (RoomTemperatureVacuum.Data roomTemperature in roomTemperatures)
-			{
-				Room room = roomTemperature.local.GetRoom(map);
-				if (room != null && !room.ExposedToSpace)
-				{
-					room.Temperature = roomTemperature.temperature;
-					room.Vacuum = (room.ExposedToSpace ? 1f : roomTemperature.vacuum);
+					power.flickableComp.SwitchIsOn = true;
+					power.flickableComp.wantSwitchOn = true;
 				}
 			}
 		}
@@ -733,35 +662,19 @@ namespace SaveOurShip2
 		// Fuel use of ship engines rises with the output level (0-2) that the player picks at the bridge.
 		public static float EngineConsumption(int level, out float fuelFactor)
 		{
-			float num = 1f;
-			float factor = 0f;
-			for (int i = 0; i < level; i++)
-			{
-				num *= 10f;
-				factor += defaultConsumptionFactor;
-			}
-			fuelFactor = (num / 100f) * (factor + 1f);
-			return (factor * level * defaultConsumption * num) + defaultConsumption * num;
+			float output = Mathf.Pow(10f, level);
+			float waste = defaultConsumptionFactor * level;
+			fuelFactor = output / 100f * (waste + 1f);
+			return defaultConsumption * output * (waste * level + 1f);
 		}
 
 		// Speed of the ship on the world map, in world units per tick.
 		public static float ShipMoveSpeed(ShipMapComp mapComp, int outputLevel)
 		{
-			int level = 1;
 			float ratio = 1f;
 			if (!mapComp.Crashing && !mapComp.ShipsOnMap.NullOrEmpty())
-			{
-				ratio = 0f;
-				foreach (SpaceShipCache ship in mapComp.ShipsOnMap.Values)
-				{
-					ratio = Mathf.Max(ratio, ship.CurrentThrustRatio);
-				}
-			}
-			for (int i = 0; i < outputLevel; i++)
-			{
-				level *= 10;
-			}
-			return 0.000001f * level * Mathf.Min(1f, ratio);
+				ratio = Mathf.Min(1f, mapComp.ShipsOnMap.Values.Max(ship => ship.CurrentThrustRatio));
+			return 0.000001f * Mathf.Pow(10f, outputLevel) * ratio;
 		}
 
 		public static PlanetTile FindNearestOrbitTileTo(Vector2 originLongLat)
@@ -874,31 +787,18 @@ namespace SaveOurShip2
 		}
 		public static PlanetTile FindBestTileNearestShip(WorldObjectOrbitingShip wo, out Map map) //slower, will find tile nearest to ship object pos
 		{
-			SurfaceLayer layer = (SurfaceLayer)Find.WorldGrid.FirstLayerOfDef(PlanetLayerDefOf.Surface);
-			PlanetTile bestTile = PlanetTile.Invalid;
-			List<SurfaceTile> tiles = Find.WorldGrid.Tiles.ToList();
 			map = null;
-			tiles.SortBy((SurfaceTile x) => Vector3.Distance(Find.WorldGrid.GetTileCenter(x.tile), wo.drawPos));
-			foreach (SurfaceTile tile in tiles)
+			foreach (SurfaceTile surfaceTile in Find.WorldGrid.Tiles.OrderBy(t => Vector3.Distance(Find.WorldGrid.GetTileCenter(t.tile), wo.drawPos)))
 			{
-				PlanetTile pTile = tile.tile;
-				Settlement settlement = Find.WorldObjects.SettlementBaseAt(pTile);
+				PlanetTile tile = surfaceTile.tile;
+				Settlement settlement = Find.WorldObjects.SettlementBaseAt(tile);
 				if (settlement != null && settlement.Faction == Faction.OfPlayer)
-				{
 					map = settlement.Map;
-				}
-				else if (TileFinder.IsValidTileForNewSettlement(pTile, null, true))
-				{
-					bestTile = pTile;
-					break;
-				}
+				else if (TileFinder.IsValidTileForNewSettlement(tile, null, true))
+					return tile;
 			}
-			if (bestTile == PlanetTile.Invalid)
-			{
-				Log.Message("Cannot find a best tile");
-				bestTile = FindWorldTile();
-			}
-			return bestTile;
+			Log.Message("Cannot find a best tile");
+			return FindWorldTile();
 		}
 		public static PlanetTile FindWorldTileOnLayers(bool allowSpace = true) //slower, will find tile nearest to ship object pos
 		{
@@ -1720,17 +1620,7 @@ namespace SaveOurShip2
 								refuelComp.Refuel(refuel);
 							}
 							CompResourceStorage compRS = b.TryGetComp<CompResourceStorage>();
-							if (compRS != null)
-							{
-								float refuel;
-								if (wreckLevel < 3)
-								{
-									refuel = compRS.AmountCanAccept * Rand.Gaussian(0.7f, 0.2f);
-								}
-								else
-									refuel = compRS.AmountCanAccept * Rand.Gaussian(0.1f, 0.02f);
-								compRS.AddResource(refuel);
-							}
+							compRS?.AddResource(compRS.AmountCanAccept * (wreckLevel < 3 ? Rand.Gaussian(0.7f, 0.2f) : Rand.Gaussian(0.1f, 0.02f)));
 							var powerComp = b.TryGetComp<CompPowerTrader>();
 							if (powerComp != null)
 								powerComp.PowerOn = true;
@@ -2603,27 +2493,6 @@ namespace SaveOurShip2
 			return def != null && (def == ResourceBank.TerrainDefOf.VGE_AncientSubstructure || def == ResourceBank.TerrainDefOf.VGE_EnemySubstructure || def == ResourceBank.TerrainDefOf.VGE_EnemyDamagedSubstructure || def == ResourceBank.TerrainDefOf.VGE_EnemySubarmor);
 		}
 
-		public static List<PlanetTile> PossibleShipLandingTiles(int root, float min, float max)
-		{
-			List<PlanetTile> tiles = new List<PlanetTile>();
-			PlanetTile planetTile = new PlanetTile(root);
-			planetTile.Layer.Filler.FloodFill(root, (PlanetTile tile) => CanLandShip(tile, root, min, max), delegate (PlanetTile tile, int dist)
-			{
-				tiles.Add(tile);
-			}, 20, null);
-			return tiles;
-		}
-		public static bool CanLandShip(PlanetTile tile, int root, float min, float max)
-		{
-			Tile t = Find.WorldGrid[tile];
-			if (TileFinder.IsValidTileForNewSettlement(tile) && t.hilliness == Hilliness.Mountainous)// || t.hilliness == Hilliness.LargeHills || !t.biome.canBuildBase || t.hilliness == Hilliness.Impassable || Find.WorldObjects.SettlementBaseAt(tile) != null || Find.WorldObjects.AnySettlementBaseAtOrAdjacent(tile))
-				return false;
-			//if (Find.WorldGrid.ApproxDistanceInTiles(tile, root) >= min && Find.WorldGrid.ApproxDistanceInTiles(tile, root) <= max)
-				return true;
-/*
-			return false;
-*/
-		}
 		public static bool CanShipLandOnMap(Map sourceMap, Map targetMap)
 		{
 			if (targetMap == null)
@@ -2683,12 +2552,7 @@ namespace SaveOurShip2
 		public static void RelinkAllFacilities(SpaceShipCache ship)
 		{
 			foreach (Building_GravEngine engine in ship.GravEngines)
-			{
-				if (engine != null)
-				{
-					engine.AffectedByFacilities.Notify_ThingChanged();
-				}
-			}
+				engine.AffectedByFacilities.Notify_ThingChanged();
 			VGECompat.CountGravEngines(); //docked ships are one ship with two of them
 		}
 		public static SpaceShipCache GetShipFromGrav(Building_GravEngine engine)
@@ -2722,14 +2586,14 @@ namespace SaveOurShip2
 			//not with ShowRitualBeginWindow, there Vanilla Gravship Expanded asks for a destination tile first
 			Find.WindowStack.Add(ritual.GetRitualBeginWindow(bridge));
 		}
-		public static void LaunchShip(Building core, bool hovering) //make new spacehome, move ship to it and transit to orbit
+		public static void LaunchShip(Building_ShipBridge bridge, bool hovering) //make new spacehome, move ship to it and transit to orbit
 		{
-			Map originMap = core.Map;
-			SpaceShipCache ship = ((Building_ShipBridge)core).Ship;
+			Map originMap = bridge.Map;
+			SpaceShipCache ship = bridge.Ship;
 			Building_GravEngine engine = ship?.GravEngine;
-			if (ship == null || engine == null)
+			if (engine == null)
 			{
-				Log.Error("SOS2: ".Colorize(Color.cyan) + core + " has no ship with a grav engine, ship can not be launched.");
+				Log.Error("SOS2: ".Colorize(Color.cyan) + bridge + " has no ship with a grav engine, ship can not be launched.");
 				return;
 			}
 			LaunchShipFlag = true;
@@ -2756,14 +2620,7 @@ namespace SaveOurShip2
 			var mapComp = map.GetComponent<ShipMapComp>();
 
 			//set vecs
-			IntVec3 adj = IntVec3.Zero;
-			if (!mapIsLarger)
-			{
-				adj = ship.CenterShipOnMap();
-				mapComp.MoveToVec = adj.Inverse();
-			}
-			else
-				mapComp.MoveToVec = adj;
+			mapComp.MoveToVec = mapIsLarger ? IntVec3.Zero : ship.CenterShipOnMap().Inverse();
 
 			//vars1
 			var mapParent = (WorldObjectOrbitingShip)map.Parent;
@@ -2776,12 +2633,11 @@ namespace SaveOurShip2
 			mapParent.OrbitSet();
 
 			mapParent.GetGroundSpacePos(originPos);
-			mapParent.drawPos = originPos;
 			mapParent.originDrawPos = originPos;
-			mapParent.targetDrawPos = hovering ? mapParent.hoverPos : mapParent.spacePos;
+			mapComp.Hovering = hovering;
+			mapParent.targetDrawPos = mapComp.OrbitPos;
 			mapComp.Heading = 1;
 			mapComp.Takeoff = true;
-			mapComp.Hovering = hovering;
 			mapComp.BurnTimer = Find.TickManager.TicksGame;
 			mapComp.PrevTile = originMap.Tile;
 			mapComp.StartTransit();
@@ -2940,7 +2796,7 @@ namespace SaveOurShip2
 					throw;
 				}
 			}
-			HashSet<Room> hashSet = new HashSet<Room>();
+			HashSet<Room> rooms = new HashSet<Room>();
 			foreach (IntVec3 pos in sourceArea)
 			{
 				IntVec3 adjustedPos = TransformForShipMove(targetMap, pos, adjustment, rotb);
@@ -2949,7 +2805,7 @@ namespace SaveOurShip2
 				sourceMapComp.MapShipCells.Remove(pos);
 				//store room temps
 				Room room = pos.GetRoom(sourceMap);
-				if (room != null && hashSet.Add(room) && !room.ExposedToSpace)
+				if (room != null && rooms.Add(room) && !room.ExposedToSpace)
 				{
 					roomTemperatures.Add(new RoomTemperatureVacuum
 					{
@@ -3118,28 +2974,7 @@ namespace SaveOurShip2
 			{
 				if (targetMapIsSpace && !sourceMapIsSpace)
 				{
-					if (engine.refuelComp?.Props.fuelFilter.Allows(EP_DefOf.VGE_Astrofuel) ?? false)
-					{
-						if (engine.parent.Rotation.AsByte == 0)
-							astroFireExplosions.Add(engine.parent.Position + new IntVec3(0, 0, -3));
-						else if (engine.parent.Rotation.AsByte == 1)
-							astroFireExplosions.Add(engine.parent.Position + new IntVec3(-3, 0, 0));
-						else if (engine.parent.Rotation.AsByte == 2)
-							astroFireExplosions.Add(engine.parent.Position + new IntVec3(0, 0, 3));
-						else
-							astroFireExplosions.Add(engine.parent.Position + new IntVec3(3, 0, 0));
-					}
-					else
-					{
-						if (engine.parent.Rotation.AsByte == 0)
-							fireExplosions.Add(engine.parent.Position + new IntVec3(0, 0, -3));
-						else if (engine.parent.Rotation.AsByte == 1)
-							fireExplosions.Add(engine.parent.Position + new IntVec3(-3, 0, 0));
-						else if (engine.parent.Rotation.AsByte == 2)
-							fireExplosions.Add(engine.parent.Position + new IntVec3(0, 0, 3));
-						else
-							fireExplosions.Add(engine.parent.Position + new IntVec3(3, 0, 0));
-					}
+					(engine.BurnsAstrofuel ? astroFireExplosions : fireExplosions).Add(engine.ExhaustPos);
 				}
 			}
 			if (!targetMapIsSpace)
@@ -3503,7 +3338,15 @@ namespace SaveOurShip2
 				watch.Record("moveRoof");
 			
 			//restore temp in ship
-			ApplyTemperatureVacuumFromBase(RoomTemperatures(roomTemperatures), targetMap);
+			foreach (RoomTemperatureVacuum roomTemperature in roomTemperatures)
+			{
+				Room room = roomTemperature.roomCell.GetRoom(targetMap);
+				if (room != null && !room.ExposedToSpace)
+				{
+					room.Temperature = roomTemperature.temperature;
+					room.Vacuum = roomTemperature.vacuum;
+				}
+			}
 
 			//landing - remove space map if no pawns or cores
 			if (!targetMapIsSpace)

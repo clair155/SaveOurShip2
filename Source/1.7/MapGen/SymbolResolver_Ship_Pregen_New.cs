@@ -25,23 +25,16 @@ namespace SaveOurShip2
 		public override void Resolve(ResolveParams rp)
 		{
 			List<Building> cores = new List<Building>();
-			List<PipeNet> lastPipeNets = new List<PipeNet>();
+			HashSet<PipeNet> filledPipeNets = new HashSet<PipeNet>();
 			try { ShipInteriorMod2.GenerateShip(DefDatabase<ShipDef>.GetNamed("CharlonWhitestone"), BaseGen.globalSettings.map, null, Faction.OfPlayer, null, out cores, false, true); } catch (Exception e) { Log.Error(e.ToString()); }
 			foreach(Thing thing in BaseGen.globalSettings.map.listerThings.ThingsInGroup(ThingRequestGroup.Refuelable))
 			{
 				((ThingWithComps)thing).TryGetComp<CompRefuelable>().Refuel(9999);
 				CompRefillWithPipes pipeComp = thing.TryGetComp<CompRefillWithPipes>();
-				if (pipeComp != null)
+				if (pipeComp != null && filledPipeNets.Add(pipeComp.PipeNet))
 				{
-					if (lastPipeNets.Contains(pipeComp.PipeNet))
-					{
-						continue;
-					}
-					foreach (CompResourceStorage compResource in pipeComp.PipeNet.storages)
-					{
-						compResource.AddResource(9999);
-					}
-					lastPipeNets.Add(pipeComp.PipeNet);
+					foreach (CompResourceStorage storage in pipeComp.PipeNet.storages)
+						storage.AddResource(9999);
 				}
 			}
 			cores.FirstOrFallback().TryGetComp<CompBuildingConsciousness>().AIName = "Charlon Whitestone";

@@ -16,17 +16,7 @@ namespace SaveOurShip2
 		public static bool IsSOS2Space(this Map map)
 		{
 			MapParent mapParent = map?.info?.parent;
-			if (mapParent == null)
-				return false;
-			if (mapParent.IsSpaceMapParent())
-				return true;
-			List<WorldObjectComp> comps = mapParent.AllComps;
-			for (int i = 0; i < comps.Count; i++)
-			{
-				if (comps[i] is MoonPillarSiteComp)
-					return true;
-			}
-			return false;
+			return mapParent != null && (mapParent.IsSpaceMapParent() || mapParent.GetComponent<MoonPillarSiteComp>() != null);
 		}
 
 		public static bool IsSpaceMapParent(this MapParent mapParent)

@@ -35,7 +35,7 @@ namespace SaveOurShip2
 				if (parent.Map?.Parent is WorldObjectOrbitingShip wo)
 				{
 					if (wo.movingDrawPos)
-						ShipInteriorMod2.EngineConsumption(wo.OutputLevel, out fuelFactor);
+						ShipInteriorMod2.EngineConsumption(wo.outputLevel, out fuelFactor);
 					else
 						fuelFactor = 0.01f;
 					float currentRatio = ship?.CurrentThrustRatio ?? 0f;
@@ -63,6 +63,9 @@ namespace SaveOurShip2
 					return Thrust;
 			}
 		}
+		public bool BurnsAstrofuel => refuelComp != null && refuelComp.Props.fuelFilter.Allows(EP_DefOf.VGE_Astrofuel);
+		//a launch from the ground sets this place behind the engine on fire
+		public IntVec3 ExhaustPos => parent.Position - parent.Rotation.FacingCell * 3;
 		public bool PodFueled => refuelComp != null && refuelComp.Props.fuelFilter.AllowedThingDefs.Contains(ResourceBank.ThingDefOf.ShuttleFuelPods);
 		public bool active = false;
 		int size;

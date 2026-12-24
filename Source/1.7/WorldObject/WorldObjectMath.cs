@@ -23,15 +23,15 @@ namespace SaveOurShip2
 			return new Vector3(vPlanar.x, y, vPlanar.z);
 		}
 
-        /// <summary>
-        /// Converts Cartesian coordinates to the game's custom spherical coordinates.
-        /// This is the inverse of GetPos.
-        /// </summary>
-        /// <param name="pos">Cartesian position vector.</param>
-        /// <param name="phi">The resulting phi (latitude-like angle, in radians).</param>
-        /// <param name="theta">The resulting theta (longitude-like angle parameter).</param>
-        /// <param name="radius">The resulting radius.</param>
-        public static void GetSphericalFromCartesian(Vector3 pos, out float phi, out float theta, out float radius)
+		/// <summary>
+		/// Converts Cartesian coordinates to the game's custom spherical coordinates.
+		/// This is the inverse of GetPos.
+		/// </summary>
+		/// <param name="pos">Cartesian position vector.</param>
+		/// <param name="phi">The resulting phi (latitude-like angle, in radians).</param>
+		/// <param name="theta">The resulting theta (longitude-like angle parameter).</param>
+		/// <param name="radius">The resulting radius.</param>
+		public static void GetSphericalFromCartesian(Vector3 pos, out float phi, out float theta, out float radius)
 		{
 			radius = pos.magnitude;
 			if (radius < 1E-5f)

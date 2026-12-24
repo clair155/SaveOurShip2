@@ -153,14 +153,14 @@ namespace SaveOurShip2
 		private HashSet<Pawn> pawnsKeptInside = new HashSet<Pawn>(); //read by other threads, so it is only replaced and never changed
 		private void RebuildBreathableZone()
 		{
-			breathableZone = map.areaManager.AllAreas.FirstOrDefault(area => area.Label ==
-				TranslatorFormattedStringExtensions.Translate("SoS.Breathable")) as Area_Allowed;
+			string label = TranslatorFormattedStringExtensions.Translate("SoS.Breathable");
+			breathableZone = map.areaManager.AllAreas.FirstOrDefault(area => area.Label == label) as Area_Allowed;
 			if (breathableZone == null)
 			{
 				Log.Message("[SoS2] Creating breathable zone");
 				if (!map.areaManager.TryMakeNewAllowed(out breathableZone)) //the map has as many areas as the game allows
 					return;
-				breathableZone.labelInt = TranslatorFormattedStringExtensions.Translate("SoS.Breathable");
+				breathableZone.labelInt = label;
 			}
 			HashSet<IntVec3> breathable = new HashSet<IntVec3>();
 			foreach (SpaceShipCache ship in shipsOnMap.Values)
@@ -668,11 +668,12 @@ namespace SaveOurShip2
 			else
 			{
 				MoveToMap = null; //another ship of this map can have landed there
-				mapParent.targetDrawPos = Hovering ? mapParent.hoverPos : mapParent.spacePos;
+				mapParent.targetDrawPos = OrbitPos;
 			}
 		}
 		public bool LeavingOrbit => ShipMapState == ShipMapState.inTransit && (Approaching || Crashing);
-		public bool FlyingToOrbit => mapParent.targetDrawPos == (Hovering ? mapParent.hoverPos : mapParent.spacePos);
+		public Vector3 OrbitPos => Hovering ? mapParent.hoverPos : mapParent.spacePos; //a hovering ship stays below the orbit
+		public bool FlyingToOrbit => mapParent.targetDrawPos == OrbitPos;
         public void ResetCache()
 		{
 			foreach (IntVec3 vec in MapShipCells.Keys.ToList())
@@ -1891,7 +1892,7 @@ namespace SaveOurShip2
 			}
 			else if (ShipMapState == ShipMapState.inTransit) //straight to the target, so the real distance sets the travel time
 			{
-				mapParent.drawPos = Vector3.MoveTowards(mapParent.drawPos, mapParent.targetDrawPos, ShipInteriorMod2.ShipMoveSpeed(this, mapParent.OutputLevel) * 100f);
+				mapParent.drawPos = Vector3.MoveTowards(mapParent.drawPos, mapParent.targetDrawPos, ShipInteriorMod2.ShipMoveSpeed(this, mapParent.outputLevel) * 100f);
 			}
 			if (callSlowTick) //origin only: call both slow ticks
 			{
@@ -2440,7 +2441,7 @@ namespace SaveOurShip2
 				if (canMove)
 				{
 					MapEnginesOn();
-					MapEnginePower *= ShipInteriorMod2.EngineConsumption(mapParent.OutputLevel, out _);
+					MapEnginePower *= ShipInteriorMod2.EngineConsumption(mapParent.outputLevel, out _);
 				}
 				KillAllOffShip();
 			}
@@ -2475,7 +2476,7 @@ namespace SaveOurShip2
 				return;
 			}
 
-			if (EnginesOn && mapParent.OutputLevel != 1 && mapParent.InSlowDown)
+			if (EnginesOn && mapParent.outputLevel != 1 && mapParent.InSlowDown)
 			{
 				mapParent.outputLevel = 1;
 				if (Approaching)
@@ -2572,7 +2573,7 @@ namespace SaveOurShip2
 			if (AnyShipCanMove()) //back to orbit, ships that can not fly fall down on the same map
 				MoveToMap = null;
 			mapParent.GetGroundSpacePos(mapParent.drawPos, true);
-			mapParent.targetDrawPos = Hovering ? mapParent.hoverPos : mapParent.spacePos;
+			mapParent.targetDrawPos = OrbitPos;
 			Heading = 1;
 			BurnTimer = Find.TickManager.TicksGame;
 			StartTransit();
@@ -2747,32 +2748,21 @@ namespace SaveOurShip2
 					else if (t.def.building?.isAttachment ?? false)
 						attachments.Add(t);
 					else
-					things.Add(t);
+						things.Add(t);
 				}
 			}
 			foreach (Thing t in attachments.Concat(things)) //attachments first, they are destroyed with their wall
 			{
 				if (!t.Destroyed)
-				t.Destroy();
+					t.Destroy();
 			}
 			foreach (Pawn p in pawns)
 			{
 				p.Kill(new DamageInfo(DamageDefOf.Crush, 10000));
 			}
 		}
-		public SpaceShipCache MainShip //heaviest ship, a wreck only if there is no other ship
-		{
-			get
-			{
-				SpaceShipCache mainShip = null;
-				foreach (SpaceShipCache ship in ShipsOnMap.Values)
-				{
-					if (mainShip == null || (mainShip.IsWreck && !ship.IsWreck) || (mainShip.IsWreck == ship.IsWreck && ship.MassSum > mainShip.MassSum))
-						mainShip = ship;
-				}
-				return mainShip;
-			}
-		}
+		//heaviest ship, a wreck only if there is no other ship
+		public SpaceShipCache MainShip => ShipsOnMap.Values.OrderBy(s => s.IsWreck).ThenByDescending(s => s.MassSum).FirstOrDefault();
 		public bool AnyShipCanMove() //any non stuck ship has a working and fueled engine and is aligned
 		{
 			foreach (SpaceShipCache ship in ShipsOnMap.Values)

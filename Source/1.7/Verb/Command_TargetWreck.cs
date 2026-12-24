@@ -58,7 +58,7 @@ namespace SaveOurShip2
 					Messages.Message(TranslatorFormattedStringExtensions.Translate("SoS.SalvageFailFuel", (int)mass * factor, fuel), MessageTypeDefOf.NeutralEvent);
 					return;
 				}
-				ship.CreateShipSketch(sourceMap, rotb, false, mass * factor);
+				ship.CreateShipSketch(sourceMap, rotb, mass * factor);
 			}
 			else //legacy move for rocks, etc //td rework
 				MoveShipSketch(b, sourceMap, rotb, true, maxMass, false);
@@ -134,7 +134,6 @@ namespace SaveOurShip2
 			fakeMover.shipRotNum = rotb;
 			fakeMover.bottomLeftPos = lowestCorner;
 			ShipInteriorMod2.shipOriginMap = b.Map;
-			fakeMover.originMap = sourceMap;
 			fakeMover.targetMap = targetMap;
 			fakeMover.Position = b.Position;
 			fakeMover.SpawnSetup(targetMap, false);

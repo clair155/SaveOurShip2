@@ -179,31 +179,9 @@ namespace SaveOurShip2
 		public float MaxTakeoff = 0;
 		public float ThrustRaw = 0;
 		// Thrust to weight of the engines that are burning now
-		public float CurrentThrustRatio
-		{
-			get
-			{
-				float thrustRaw = 0f;
-				foreach (CompEngineTrail engineTrail in Engines.Where(x => x.active && x.CanFire()))
-				{
-					thrustRaw += engineTrail.PreciseThrust;
-				}
-				return ThrustToWeight(thrustRaw);
-			}
-		}
+		public float CurrentThrustRatio => ThrustToWeight(Engines.Where(e => e.active && e.CanFire()).Sum(e => e.PreciseThrust));
 		// Thrust to weight with every engine burning
-		public float MaxThrustRatio
-		{
-			get
-			{
-				float thrustRaw = 0f;
-				foreach (CompEngineTrail engineTrail in Engines)
-				{
-					thrustRaw += engineTrail.PreciseThrust;
-				}
-				return ThrustToWeight(thrustRaw);
-			}
-		}
+		public float MaxThrustRatio => ThrustToWeight(Engines.Sum(e => e.PreciseThrust));
 		private float ThrustToWeight(float thrustRaw)
 		{
 			return thrustRaw * TWRMath.TWRSmallMultiplier * TWRMath.TWRLargeMultiplier / Mathf.Pow(MassSum, 1.2f);
@@ -213,19 +191,9 @@ namespace SaveOurShip2
 			get
 			{
 				float maxThrustRatio = MaxThrustRatio;
-				if (maxThrustRatio <= 0f)
+				if (!(maxThrustRatio > 0f)) //also NaN, when nothing has mass
 					return 0f;
-				float fuelUse = 0f;
-				foreach (CompEngineTrail engineTrail in Engines)
-				{
-					float fuel = engineTrail.Props.fuelUse;
-					if (engineTrail.PodFueled)
-					{
-						fuel *= 2;
-					}
-					fuelUse += fuel / maxThrustRatio;
-				}
-				return fuelUse;
+				return Engines.Sum(e => e.PodFueled ? e.Props.fuelUse * 2 : e.Props.fuelUse) / maxThrustRatio;
 			}
 		}
 		public int Rot => Engines.First().parent.Rotation.AsInt;
@@ -387,31 +355,10 @@ namespace SaveOurShip2
 			}
 			ForceRePower = 0;
 		}
-		public void CreateShipSketchIfFuelPct(float fuelPercentNeeded, Map map, byte rot = 0, bool atmospheric = false)
-		{
-			if (!HasMannedBridge())
-			{
-				Messages.Message(TranslatorFormattedStringExtensions.Translate("SoS.MoveFailPilot"), Core, MessageTypeDefOf.NeutralEvent);
-				return;
-			}
-			float fuelNeeded = MassActual;
-			if (!HasRCS())
-			{
-				Messages.Message(TranslatorFormattedStringExtensions.Translate("SoS.MoveFailRCS"), Core, MessageTypeDefOf.NeutralEvent);
-				return;
-			}
-			fuelNeeded *= fuelPercentNeeded;
-			if (FuelNeeded(atmospheric) < fuelNeeded)
-			{
-				Messages.Message(TranslatorFormattedStringExtensions.Translate("SoS.MoveFailFuel", fuelNeeded), Core, MessageTypeDefOf.NeutralEvent);
-				return;
-			}
-			CreateShipSketch(map, rot, atmospheric);
-		}
 		//fly to the target map, the landing place is picked on arrival
-		public void TryApproachingToMap(float fuelPercentNeeded, Map targetMap, bool atmospheric = false)
+		public void TryApproachingToMap(float fuelPercentNeeded, Map targetMap)
 		{
-			string failReason = MoveFailReason(fuelPercentNeeded, atmospheric);
+			string failReason = MoveFailReason(fuelPercentNeeded, true);
 			if (!failReason.NullOrEmpty())
 			{
 				Messages.Message(failReason, Core, MessageTypeDefOf.NeutralEvent);
@@ -551,7 +498,7 @@ namespace SaveOurShip2
 				pipeNet.DrawAmongStorage(part * pipeNet.CurrentStored());
 			}
 		}
-		public void CreateShipSketch(Map targetMap, byte rotb = 0, bool atmospheric = false, float fuelPaidByTarget = 0)
+		public void CreateShipSketch(Map targetMap, byte rotb = 0, float fuelPaidByTarget = 0)
 		{
 			IntVec3 lowestCorner = LowestCorner(rotb, Map);
 			Sketch sketch = new Sketch();
@@ -628,9 +575,7 @@ namespace SaveOurShip2
 			fakeMover.shipRotNum = rotb;
 			fakeMover.bottomLeftPos = lowestCorner;
 			ShipInteriorMod2.shipOriginMap = Map;
-			fakeMover.originMap = Map;
 			fakeMover.targetMap = targetMap;
-			fakeMover.atmospheric = atmospheric;
 			fakeMover.fuelPaidByTarget = fuelPaidByTarget;
 			fakeMover.Position = targetMap.Center;
 			fakeMover.SpawnSetup(targetMap, false);
@@ -1365,15 +1310,7 @@ namespace SaveOurShip2
 		{
 			if (ShipInteriorMod2.MoveShipFlag || WorldComponent_GravshipController.CutsceneInProgress)
 				return;
-			Building_GravEngine tempEngine = null;
-			foreach (Building_GravEngine engine in GravEngines)
-			{
-				if (engine.def == ResourceBank.ThingDefOf.TempGravEngine)
-				{
-					tempEngine = engine;
-					break;
-				}
-			}
+			Building_GravEngine tempEngine = GravEngines.FirstOrDefault(e => e.def == ResourceBank.ThingDefOf.TempGravEngine);
 			if (tempEngine != null)
 			{
 				tempEngine.DeSpawn();

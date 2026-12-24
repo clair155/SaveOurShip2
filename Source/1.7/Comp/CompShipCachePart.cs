@@ -398,16 +398,13 @@ namespace SaveOurShip2
 
 		private static void DoLeavings(TerrainDef terrain, IntVec3 pos, Map map)
 		{
-			List<ThingDefCountClass> list = terrain.CostListAdjusted(null);
-			for (int i = 0; i < list.Count; i++)
+			foreach (ThingDefCountClass cost in terrain.CostListAdjusted(null))
 			{
-				ThingDefCountClass thingDefCountClass = list[i];
-				int num = GenMath.RoundRandom((float)thingDefCountClass.count * terrain.resourcesFractionWhenDeconstructed);
-				if (num > 0)
+				int count = GenMath.RoundRandom(cost.count * terrain.resourcesFractionWhenDeconstructed);
+				if (count > 0)
 				{
-					Thing thing = ThingMaker.MakeThing(thingDefCountClass.thingDef);
-					thing.stackCount = num;
-					//Log.Message(string.Format("Spawning wrecks {0} at {1}", thing.def.defName, pos));
+					Thing thing = ThingMaker.MakeThing(cost.thingDef);
+					thing.stackCount = count;
 					GenPlace.TryPlaceThing(thing, pos, map, ThingPlaceMode.Near);
 				}
 			}

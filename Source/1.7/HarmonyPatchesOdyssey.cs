@@ -172,11 +172,7 @@ namespace SaveOurShip2
 			if (map.IsSOS2Space())
 				return;
 			foreach (CompEngineTrail shipEngine in PostSetupAfterPlacing.Engines)
-			{
-				Thing thing = shipEngine.parent;
-				bool astrofuel = EP_DefOf.VGE_Astrofuel != null && shipEngine.refuelComp.Props.fuelFilter.Allows(EP_DefOf.VGE_Astrofuel);
-				GenExplosion.DoExplosion(thing.Position - thing.Rotation.FacingCell * 3, map, 3.9f, astrofuel ? EP_DefOf.VGE_AstrofireDamage : DamageDefOf.Flame, null);
-			}
+				GenExplosion.DoExplosion(shipEngine.ExhaustPos, map, 3.9f, shipEngine.BurnsAstrofuel ? EP_DefOf.VGE_AstrofireDamage : DamageDefOf.Flame, null);
 		}
 	}
 
@@ -390,7 +386,7 @@ namespace SaveOurShip2
 				int index = mapComp.ShipIndexOnVec(cell + direction);
 				if (index != -1 && mapComp.ShipsOnMap[index].Faction != Faction.OfPlayer)
 				{
-					__result = TranslatorFormattedStringExtensions.Translate("SoS.MoveFailFaction");
+					__result = "SoS.MoveFailFaction".Translate();
 					return;
 				}
 			}

@@ -220,14 +220,9 @@ namespace SaveOurShip2
 			}
 			foreach (Gizmo c in base.GetGizmos())
 			{
-				if (c is Command_Action action && action.defaultLabel == "ViewRange".Translate())
-				{
+				//the ship has its own buttons for its range and for the launch
+				if ((c is Command_Action action && action.defaultLabel == "ViewRange".Translate()) || (c is Command_Ritual ritual && ritual.ritual is Precept_GravshipLaunch))
 					continue;
-				}
-				else if (c is Command_Ritual ritual && ritual.ritual is Precept_GravshipLaunch)
-				{
-					continue;
-				}
 				yield return c;
 			}
 			bool inactiveBridge = heatNet == null || !powerComp.PowerOn || Ship == null;
@@ -308,23 +303,17 @@ namespace SaveOurShip2
 
 			if (Map.IsSOS2Space())
 			{
-				if (Map.Parent is WorldObjectOrbitingShip wo)
+				WorldObjectOrbitingShip orbitingShip = Map.Parent as WorldObjectOrbitingShip;
+				if (orbitingShip != null)
 				{
-					Command_Action changeLevel = new Command_Action
+					yield return new Command_Action
 					{
-						action = delegate ()
-						{
-							wo.NextOutputLevel();
-						},
+						action = orbitingShip.NextOutputLevel,
 						defaultLabel = TranslatorFormattedStringExtensions.Translate("SoS.ChangePower"),
-						defaultDesc = TranslatorFormattedStringExtensions.Translate("SoS.ChangePowerDesc", wo.OutputLevel),
-						icon = ContentFinder<Texture2D>.Get("UI/Commands/DesirePower", true)
+						defaultDesc = TranslatorFormattedStringExtensions.Translate("SoS.ChangePowerDesc", orbitingShip.outputLevel),
+						icon = ContentFinder<Texture2D>.Get("UI/Commands/DesirePower", true),
+						disabled = !mapComp.EnginesOn || orbitingShip.InSlowDown
 					};
-					if (!mapComp.EnginesOn || wo.InSlowDown)
-					{
-						changeLevel.disabled = true;
-					}
-					yield return changeLevel;
 				}
 				if (Ship.Pods.Any())
 				{
@@ -803,9 +792,9 @@ namespace SaveOurShip2
 								returnToPrevWorld.Disable(fail.First());
 							yield return returnToPrevWorld;
 						}*/
-						if (Map.Parent is WorldObjectOrbitingShip wo2)
+						if (orbitingShip != null)
 						{
-							foreach (Gizmo g in GetBurnGizmos(wo2, cantMove, moveFailReason))
+							foreach (Gizmo g in GetBurnGizmos(orbitingShip, cantMove, moveFailReason))
 							{
 								yield return g;
 							}
@@ -824,10 +813,7 @@ namespace SaveOurShip2
 							icon = ContentFinder<Texture2D>.Get("UI/Land_Ship")
 						};
 						if (cantMove)
-						{
-							moveShip.Disable();
-							moveShip.disabledReason = moveFailReason;
-						}
+							moveShip.Disable(moveFailReason);
 						yield return moveShip;
 
 						//land - dev mode can "land" in space with CK enabled
@@ -860,7 +846,7 @@ namespace SaveOurShip2
 								action = delegate
 								{
 									ShipInteriorMod2.GravFieldWarning(delegate {
-										ShipInteriorMod2.UnDockWarning(delegate { Ship.TryApproachingToMap(ShipInteriorMod2.pctFuelLand, m, true); }, mapComp, shipIndex);
+										ShipInteriorMod2.UnDockWarning(delegate { Ship.TryApproachingToMap(ShipInteriorMod2.pctFuelLand, m); }, mapComp, shipIndex);
 									}, Ship);
 								},
 								defaultLabel = TranslatorFormattedStringExtensions.Translate("SoS.Land", m.Parent.Label),
@@ -1105,10 +1091,7 @@ namespace SaveOurShip2
 							groupable = false,
 							action = delegate
 							{
-								ShipInteriorMod2.GravFieldWarning(delegate {
-									mapComp.MoveToMap = playerMap;
-									ShipInteriorMod2.BeginLaunchRitual(this, true);
-								}, Ship);
+								DockAt(playerMap);
 							}
 						};
 						if (mapComp.ShipFaction == Faction.OfPlayer)
@@ -1124,20 +1107,11 @@ namespace SaveOurShip2
 							returnShip.icon = ContentFinder<Texture2D>.Get("UI/Capture_Ship_Icon");
 						}
 						if (cantMove) //also without fuel, a captured ship may have lost its engines
-						{
-							returnShip.Disable();
-							returnShip.disabledReason = moveFailReason;
-						}
+							returnShip.Disable(moveFailReason);
 						else if (playerMapComp.ShipMapState == ShipMapState.inCombat)
-						{
-							returnShip.Disable();
-							returnShip.disabledReason = TranslatorFormattedStringExtensions.Translate("SoS.MoveFailCombat");
-						}
+							returnShip.Disable(TranslatorFormattedStringExtensions.Translate("SoS.MoveFailCombat"));
 						else if (playerMapComp.LeavingOrbit)
-						{
-							returnShip.Disable();
-							returnShip.disabledReason = TranslatorFormattedStringExtensions.Translate("SoS.MoveFailLanding");
-						}
+							returnShip.Disable(TranslatorFormattedStringExtensions.Translate("SoS.MoveFailLanding"));
 						yield return returnShip;
 					}
 				}
@@ -1236,45 +1210,38 @@ namespace SaveOurShip2
 		//fly over the planet, the ship keeps going in the direction until it is stopped
 		private IEnumerable<Gizmo> GetBurnGizmos(WorldObjectOrbitingShip wo, bool cantMove, string failReason)
 		{
-			Command_Action burnNorth = BurnGizmo("SoS.MoveNorth", "UI/Ship_Icon_North", null, delegate { wo.StartMoving(WorldObjectOrbitingShip.North); });
-			Command_Action burnWest = BurnGizmo("SoS.MoveWest", "UI/Ship_Icon_On_slow", KeyBindingDefOf.Misc2, delegate { wo.StartMoving(WorldObjectOrbitingShip.West); });
-			Command_Action burnStop = BurnGizmo("SoS.MoveStop", "UI/Ship_Icon_Stop", KeyBindingDefOf.Misc1, delegate { wo.StopMoving(); });
-			Command_Action burnEast = BurnGizmo("SoS.MoveEast", "UI/Ship_Icon_On_slow_rev", KeyBindingDefOf.Misc3, delegate { wo.StartMoving(WorldObjectOrbitingShip.East); });
-			Command_Action burnSouth = BurnGizmo("SoS.MoveSouth", "UI/Ship_Icon_South", null, delegate { wo.StartMoving(WorldObjectOrbitingShip.South); });
-			List<Command_Action> gizmos = new List<Command_Action> { burnNorth, burnWest, burnStop, burnEast, burnSouth };
+			Command_Action[] gizmos =
+			{
+				BurnGizmo(wo, "SoS.MoveNorth", "UI/Ship_Icon_North", null, WorldObjectOrbitingShip.North),
+				BurnGizmo(wo, "SoS.MoveWest", "UI/Ship_Icon_On_slow", KeyBindingDefOf.Misc2, WorldObjectOrbitingShip.West),
+				BurnGizmo(wo, "SoS.MoveStop", "UI/Ship_Icon_Stop", KeyBindingDefOf.Misc1, Vector2.zero),
+				BurnGizmo(wo, "SoS.MoveEast", "UI/Ship_Icon_On_slow_rev", KeyBindingDefOf.Misc3, WorldObjectOrbitingShip.East),
+				BurnGizmo(wo, "SoS.MoveSouth", "UI/Ship_Icon_South", null, WorldObjectOrbitingShip.South)
+			};
 			if (cantMove || !mapComp.AnyShipCanMove())
 			{
 				foreach (Command_Action gizmo in gizmos)
-				{
 					gizmo.Disable(failReason);
-				}
-			}
-			else if (!wo.movingDrawPos)
-			{
-				burnStop.Disable();
-			}
-			else //disable currently active movement command
-			{
-				if (wo.direction == WorldObjectOrbitingShip.North)
-					burnNorth.Disable();
-				else if (wo.direction == WorldObjectOrbitingShip.West)
-					burnWest.Disable();
-				else if (wo.direction == WorldObjectOrbitingShip.East)
-					burnEast.Disable();
-				else if (wo.direction == WorldObjectOrbitingShip.South)
-					burnSouth.Disable();
 			}
 			return gizmos;
 		}
-		private static Command_Action BurnGizmo(string label, string icon, KeyBindingDef hotKey, Action action)
+		private static Command_Action BurnGizmo(WorldObjectOrbitingShip wo, string label, string icon, KeyBindingDef hotKey, Vector2 direction)
 		{
+			bool stop = direction == Vector2.zero;
 			return new Command_Action
 			{
-				action = action,
+				action = delegate
+				{
+					if (stop)
+						wo.StopMoving();
+					else
+						wo.StartMoving(direction);
+				},
 				defaultLabel = TranslatorFormattedStringExtensions.Translate(label),
 				defaultDesc = TranslatorFormattedStringExtensions.Translate(label + "Desc"),
 				hotKey = hotKey,
-				icon = ContentFinder<Texture2D>.Get(icon, true)
+				icon = ContentFinder<Texture2D>.Get(icon, true),
+				disabled = stop ? !wo.movingDrawPos : wo.movingDrawPos && wo.direction == direction //what the ship does already
 			};
 		}
 		private void LaunchFromGround(bool hover)
@@ -1289,15 +1256,18 @@ namespace SaveOurShip2
 					Messages.Message("SoS.MoveFailLanding".Translate(), this, MessageTypeDefOf.RejectInput, false);
 					return;
 				}
-				ShipInteriorMod2.GravFieldWarning(delegate {
-					mapComp.MoveToMap = playerShipMap;
-					ShipInteriorMod2.BeginLaunchRitual(this, true);
-				}, Ship);
+				DockAt(playerShipMap);
 			}
 			else
-			{
 				ShipInteriorMod2.GravFieldWarning(delegate { ShipInteriorMod2.BeginLaunchRitual(this, false, hover); }, Ship);
-			}
+		}
+		private void DockAt(Map playerShipMap)
+		{
+			ShipInteriorMod2.GravFieldWarning(delegate
+			{
+				mapComp.MoveToMap = playerShipMap;
+				ShipInteriorMod2.BeginLaunchRitual(this, true);
+			}, Ship);
 		}
 		private bool ChoseWorldTarget(GlobalTargetInfo target)
 		{

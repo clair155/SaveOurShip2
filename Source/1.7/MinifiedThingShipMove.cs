@@ -15,9 +15,7 @@ namespace SaveOurShip2
 		public IntVec3 bottomLeftPos;
 		public byte shipRotNum;
 		public bool includeRock = false;
-		public Map originMap = null;
 		public Map targetMap = null;
-		public bool atmospheric = false;
 		public float fuelPaidByTarget = 0;
 		public Faction fac = null;
 
@@ -28,88 +26,22 @@ namespace SaveOurShip2
 			{
 				if (InstallBlueprintUtility.ExistingBlueprintFor(this) != null)
 				{
-					if (atmospheric) //transit from/to space, pick landing site and set vars instead of moving
+					//move to target map, claim moved ships for player
+					if (fuelPaidByTarget > 0) //moved with bay, paid by target map
 					{
-						//ShipInteriorMod2.LaunchShip counterpart
-						bool originIsSpace = originMap.IsSOS2Space();
-						var mapComp = originMap.GetComponent<ShipMapComp>();
-						var ship = mapComp.ShipsOnMap[mapComp.MapShipCells[shipRoot.Position].Item1];
-						IntVec3 adj = IntVec3.Zero;
-						WorldObjectOrbitingShip mapPar; //origin might not be WOS
-						
-						foreach(Building building in ship.Buildings)
-                        {
-							if (building is Building_ShipAirlock airlock && airlock.Outerdoor())
-								airlock.SetForbidden(true);
-                        }
-						
-						if (!originIsSpace || (originIsSpace && (mapComp.ShipsOnMap.Count > 1 || originMap.mapPawns.AllPawns.Any(p => !mapComp.MapShipCells.ContainsKey(p.Position))))) //to either with temp map
+						Log.Message("SOS2 fuelPaidByTarget: " + fuelPaidByTarget);
+						var targetMapComp = targetMap.GetComponent<ShipMapComp>();
+						List<CompEngineTrail> engines = new List<CompEngineTrail>();
+						foreach (SpaceShipCache ship in targetMapComp.ShipsOnMap.Values)
 						{
-							//spawn new WO and map
-							WorldObjectOrbitingShip transit = (WorldObjectOrbitingShip)WorldObjectMaker.MakeWorldObject(ResourceBank.WorldObjectDefOf.WreckSpace);
-							transit.drawPos = originMap.Parent.DrawPos;
-							transit.SetFaction(Faction.OfPlayer);
-							transit.Tile = ShipInteriorMod2.FindWorldTile();
-							Find.WorldObjects.Add(transit);
-							Map newMap = MapGenerator.GenerateMap(originMap.Size, transit, transit.MapGeneratorDef);
-							newMap.fogGrid.ClearAllFog();
-							mapComp = newMap.GetComponent<ShipMapComp>();
-							mapPar = transit;
-
-							//set vecs //td
-							//adj = ship.CenterShipOnMap();
-							//mapComp.MoveToVec = adj.Inverse();
-
-							//move
-							ShipInteriorMod2.MoveShip(shipRoot, newMap, adj, fac, shipRotNum, includeRock);
-						}
-						else //to ground with originMap - spacehome
-						{
-							mapPar = (WorldObjectOrbitingShip)originMap.Parent;
-						}
-						mapComp.MoveToVec = InstallBlueprintUtility.ExistingBlueprintFor(this).Position - bottomLeftPos;
-						mapComp.MoveToMap = targetMap;
-						mapComp.MoveToTile = targetMap.Tile;
-
-						//vars1
-						mapPar.originDrawPos = originMap.Parent.DrawPos;
-						if (originIsSpace) //to ground either
-						{
-							mapPar.targetDrawPos = targetMap.Parent.DrawPos;
-							mapComp.Heading = -1;
-							mapComp.Takeoff = false;
-						}
-						else //to space with temp map
-						{
-							mapPar.targetDrawPos = ShipInteriorMod2.FindPlayerShipMap().Parent.DrawPos;
-							mapComp.Heading = 1;
-							mapComp.Takeoff = true;
-						}
-
-						//vars2
-						mapComp.BurnTimer = Find.TickManager.TicksGame;
-						mapComp.PrevTile = originMap.Tile;
-						mapComp.StartTransit();
-                        CameraJumper.TryJump(mapComp.MapRootListAll.FirstOrDefault().Position, originMap);
-					}
-					else //normal move to target map, claim moved ships for player
-					{
-						if (fuelPaidByTarget > 0) //moved with bay, paid by target map
-						{
-							Log.Message("SOS2 fuelPaidByTarget: " + fuelPaidByTarget);
-							var targetMapComp = targetMap.GetComponent<ShipMapComp>();
-							List<CompEngineTrail> engines = new List<CompEngineTrail>();
-							foreach (SpaceShipCache ship in targetMapComp.ShipsOnMap.Values)
+							if (ship.CanFire() && ship.HasMannedBridge() && ship.HasRCS())
 							{
-								if (ship.CanFire() && ship.HasMannedBridge() && ship.HasRCS())
-								{
-									engines.AddRange(ship.Engines.Where(e => e.Props.fuelUse > 0));
-								}
+								engines.AddRange(ship.Engines.Where(e => e.Props.fuelUse > 0));
 							}
-							SpaceShipCache.ConsumeFuel(engines, fuelPaidByTarget);
 						}
-						ShipInteriorMod2.MoveShip(shipRoot, targetMap, InstallBlueprintUtility.ExistingBlueprintFor(this).Position - bottomLeftPos, fac, shipRotNum, includeRock);
+						SpaceShipCache.ConsumeFuel(engines, fuelPaidByTarget);
 					}
+					ShipInteriorMod2.MoveShip(shipRoot, targetMap, InstallBlueprintUtility.ExistingBlueprintFor(this).Position - bottomLeftPos, fac, shipRotNum, includeRock);
 				}
 				if (!Destroyed)
 					Destroy(DestroyMode.Vanish);

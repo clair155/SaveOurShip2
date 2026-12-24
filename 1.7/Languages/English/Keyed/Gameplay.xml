@@ -178,7 +178,6 @@
 	<SoS.StatsShipPerFuelUse>Fuel use per tick: {0}</SoS.StatsShipPerFuelUse>
 	<SoS.ReportInterReady>Ready for interstellar travel.</SoS.ReportInterReady>
 	<SoS.ReportInterNotReady>Not ready for interstellar travel:</SoS.ReportInterNotReady>
-	<SoS.ReportNeedPilot>Ship requires either a pilot or an AI core.</SoS.ReportNeedPilot>
 	<SoS.NeedsMoreFuel>Ship has {0} units of fuel, but requires {1} in engine fuel tanks.</SoS.NeedsMoreFuel>
 	<SoS.NeedsMorePower>Ship requires {0} Wd of stored power.</SoS.NeedsMorePower>
 	<SoS.NeedsMoreJTEngines>Ship requires more JT engines due to its size.</SoS.NeedsMoreJTEngines>
@@ -194,8 +193,6 @@
 	<SoS.ToggleCloakDesc>Activate or deactivate your ship's cloaking device</SoS.ToggleCloakDesc>
 	<SoS.ShipInfo>Ship info</SoS.ShipInfo>
 	<SoS.ShipInfoDesc>Shows ship statistics and readiness for interstellar travel.</SoS.ShipInfoDesc>
-	<SoS.Rename>Rename ship</SoS.Rename>
-	<SoS.RenameDesc>Give this ship a new name</SoS.RenameDesc>
 	<SoS.Move>Move ship</SoS.Move>
 	<SoS.MoveDesc>Move the ship elsewhere on this map</SoS.MoveDesc>
 	<SoS.MoveFlip>Flip ship</SoS.MoveFlip>
@@ -297,7 +294,6 @@
 	<!-- blast landing -->
 	<SoS.BlastLandingTitle>Blast landing</SoS.BlastLandingTitle>
 	<SoS.BlastLandingConfirm>The landing zone is obstructed. On final approach the ship's plasma batteries will bombard it - destroying everything within the ship's footprint, blasting away roofs, and fusing the ground to volcanic glass. Plasma fire is imprecise: the glassing will spread and scar the surrounding terrain. Overhead mountain cannot be breached.\n\nProceed with blast landing?</SoS.BlastLandingConfirm>
-	<SoS.BlastLandingUnavailable>Landing zone obstructed. Bombarding it clear on approach requires a ship with substantial plasma weaponry and power capacity - this ship does not qualify.</SoS.BlastLandingUnavailable>
 	<SoS.TorpedoNotLoaded>Not loaded</SoS.TorpedoNotLoaded>
 	<SoS.TorpedoFullyLoaded>Fully loaded</SoS.TorpedoFullyLoaded>
 	<SoS.TorpedoNone>No torpedoes</SoS.TorpedoNone>
@@ -707,8 +703,6 @@ Are you sure you want to proceed?</SoS.Sensor.ConfimObserve>
 
 	<!-- Odyssey integration -->
 	<SoS.SoftIncompatibilityWithPlatingIsSubstructure>Using "Ship Hull Plating Is Gravship Substructure" mod is not recommended. Installing gravship buildings on spaceship is recommended instead.</SoS.SoftIncompatibilityWithPlatingIsSubstructure>
-	<SoS.Ody.GravEngineOnSpaceship>Reduces spaceship takeoff weight and makes launching faster.</SoS.Ody.GravEngineOnSpaceship>
-	<SoS.Ody.GravEngineCanBeInstalledOnSpaceship>Can be installed on a spaceship instead of a gravship.</SoS.Ody.GravEngineCanBeInstalledOnSpaceship>
 
 	<!-- Projectiles missing map-->
 	<SoS.ActorPlayer>Player</SoS.ActorPlayer>

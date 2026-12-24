@@ -119,18 +119,6 @@ namespace SaveOurShip2
 			isOuterdoorCached = outerdoor;
 			return isOuterdoorCached;
 		}
-		public IntVec3 VacuumSafeSpot()
-		{
-			foreach (IntVec3 pos in GenAdj.CellsAdjacentCardinal(this))
-			{
-				float vacuum = pos.GetVacuum(Map);
-				if (vacuum <= 0.5f)
-				{
-					return pos;
-				}
-			}
-			return IntVec3.Invalid;
-		}
 		public override string GetInspectString()
 		{
 			StringBuilder stringBuilder = new StringBuilder(base.GetInspectString());

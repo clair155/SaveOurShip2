@@ -82,7 +82,6 @@ namespace SaveOurShip2
 		private float radius = ShipInteriorMod2.spaceRadius; //altitude ~100-150
 		private float phi = 0; //N/S orbital
 		private float theta = -3; //E/W orbital on radius
-		public int OutputLevel => outputLevel;
 		public void NextOutputLevel()
 		{
 			outputLevel = outputLevel >= 2 ? 0 : outputLevel + 1;

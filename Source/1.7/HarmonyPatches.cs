@@ -1533,7 +1533,7 @@ namespace SaveOurShip2
 			}
 			else if (roof == RoofDefOf.RoofConstructed && __instance.map.GetComponent<ShipMapComp>().ShipIndexOnVec(__instance.map.cellIndices.IndexToCell(index)) != -1)
 			{
-					__result = Color.clear;
+				__result = Color.clear;
 			}
 		}
 	}
