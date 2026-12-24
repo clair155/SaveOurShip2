@@ -93,40 +93,38 @@ namespace SaveOurShip2
 		{
 			if (p.RaceProps.FenceBlocked && p.RaceProps.Roamer && p.CurJobDef != JobDefOf.FollowRoper) return false;
 			//enemy pawns can pass through their doors if outside or with EVA when player is present
-			if (p.Map.IsSpace() && p.Faction != Faction.OfPlayer && Outerdoor())
-			{
-				bool colonistPresent = p.Map.mapPawns.AllPawnsSpawned.Any(pawn => pawn.Faction == Faction.OfPlayer);
-				if (!(ShipInteriorMod2.ExposedToOutside(p.GetRoom()) || (p.CanSurviveVacuum() && (mapComp.ShipMapState != ShipMapState.inCombat || colonistPresent)) || p.CurJobDef == ResourceBank.JobDefOf.FleeVacuum))
-					return false;
-			}
+			if (p.Map.IsSOS2Space() && p.Faction != Faction.OfPlayer && Outerdoor() && p.CurJobDef != ResourceBank.JobDefOf.FleeVacuum && !mapComp.CanLeaveShip(p))
+				return false;
 			Lord lord = p.GetLord();
 			return base.PawnCanOpen(p) && ((lord != null && lord.LordJob != null && lord.LordJob.CanOpenAnyDoor(p)) || WildManUtility.WildManShouldReachOutsideNow(p) || base.Faction == null || (p.guest != null && p.guest.Released) || GenAI.MachinesLike(base.Faction, p));
 		}
 		public bool Outerdoor()
 		{
-			if(Find.TickManager.TicksGame - outerdoorCheckTick < 360)
+			//paths are searched by other threads, only the main thread can look at rooms without errors
+			if (Find.TickManager.TicksGame - outerdoorCheckTick < 360 || !UnityData.IsInMainThread)
 			{
 				return isOuterdoorCached;
 			}
 			outerdoorCheckTick = Find.TickManager.TicksGame;
+			bool outerdoor = false;
 			foreach (IntVec3 pos in GenAdj.CellsAdjacentCardinal(this))
 			{
 				Room room = pos.GetRoom(Map);
 				if (room != null && (room.OpenRoofCount > 0 || room.TouchesMapEdge))
 				{
-					isOuterdoorCached = true;
+					outerdoor = true;
 					break;
 				}
-				isOuterdoorCached = false;
 			}
+			isOuterdoorCached = outerdoor;
 			return isOuterdoorCached;
 		}
 		public IntVec3 VacuumSafeSpot()
 		{
 			foreach (IntVec3 pos in GenAdj.CellsAdjacentCardinal(this))
 			{
-				Room room = pos.GetRoom(Map);
-				if (room != null && !(room.OpenRoofCount > 0 || room.TouchesMapEdge))
+				float vacuum = pos.GetVacuum(Map);
+				if (vacuum <= 0.5f)
 				{
 					return pos;
 				}
@@ -200,8 +198,10 @@ namespace SaveOurShip2
 					SpawnDock();
 				}
 			}
+			if ((ticks & 0x3F) == 0 && this.Map.IsSOS2Space()) //for the other threads
+				Outerdoor();
 			//Glow when opened
-			if ((ticks & 0xF) == 0 && this.Map.IsSpace() && ticksSinceOpen > 0 && Outerdoor())
+			if ((ticks & 0xF) == 0 && this.Map.IsSOS2Space() && ticksSinceOpen > 0 && Outerdoor())
 				Map.flecks.CreateFleck(FleckMaker.GetDataStatic(DrawPos, Map, FleckDefOf.LightningGlow, 3));
 		}
 		public override IEnumerable<Gizmo> GetGizmos()
@@ -219,7 +219,7 @@ namespace SaveOurShip2
 					{
 						if (!docked && canDock)
 						{
-							float d = (dist - 1) * 0.3334f;
+							float d = dist * 0.3334f;
 							startTick = Find.TickManager.TicksGame + (int)(200 * d);
 							unfoldComp.Target = d;
 						}
@@ -244,44 +244,48 @@ namespace SaveOurShip2
 				yield return toggleDock;
 			}
 		}
-		public bool HasDocking() //check if airlock has docking beams
+		public bool HasDocking() //check if airlock has docking clamps: on both sides of the door, facing away from it
 		{
-			for (int i = 0; i < 2; i++) //find first extender, check opposite for other, same rot, not facing airlock
+			for (int i = 0; i < 4; i++)
 			{
-				IntVec3 v = Position + GenAdj.CardinalDirections[i];
-				if (!v.InBounds(Map))
-				{
-					return false;
-				}
-				Thing first = v.GetFirstThingWithComp<CompDockExtender>(Map);
-				if (first == null)
+				IntVec3 side = GenAdj.CardinalDirections[(i + 1) % 4];
+				IntVec3 outside = Position + GenAdj.CardinalDirections[i];
+				//wall clamps hang outside, the old clamps are a part of the hull
+				Building first = DockingClamp(outside + side, i) ?? DockingClamp(Position + side, i);
+				Building second = DockingClamp(outside - side, i) ?? DockingClamp(Position - side, i);
+				if (first == null || second == null)
 					continue;
-				var firstComp = first.TryGetComp<CompDockExtender>();
-				if (firstComp.Props.extender)
-				{
-					if (i == first.Rotation.AsByte || i == first.Rotation.AsByte + 2) //cant face same or opp cardinal
-						break;
-					Thing second = (Position + GenAdj.CardinalDirections[i + 2]).GetFirstThingWithComp<CompDockExtender>(Map);
-					if (second != null)
-					{
-						var secondComp = second.TryGetComp<CompDockExtender>();
-						if (secondComp.Props.extender && first.Rotation == second.Rotation)
-						{
-							First = first as Building;
-							firstRot = first.Rotation.AsInt;
-							Second = second as Building;
-							firstComp.dockParent = this;
-							secondComp.dockParent = this;
-							return true;
-						}
-					}
-					break;
-				}
+				First = first;
+				firstRot = First.Rotation.AsInt;
+				Second = second;
+				First.TryGetComp<CompDockExtender>().dockParent = this;
+				Second.TryGetComp<CompDockExtender>().dockParent = this;
+				return true;
 			}
 			First = null;
 			Second = null;
 			firstRot = -1;
 			return false;
+		}
+		private Building DockingClamp(IntVec3 cell, int direction)
+		{
+			if (!cell.InBounds(Map))
+				return null;
+			foreach (Thing thing in cell.GetThingList(Map))
+			{
+				if (thing is Building building && building.Rotation.AsInt == (direction + 2) % 4 && building.TryGetComp<CompDockExtender>()?.Props.extender == true)
+					return building;
+			}
+			return null;
+		}
+		private IntVec3 DockCell(int distance, int lane) //lane 0 is in front of the door, 1 and -1 are in front of the clamps
+		{
+			int direction = (firstRot + 2) % 4;
+			return Position + GenAdj.CardinalDirections[direction] * (distance + 1) + GenAdj.CardinalDirections[(direction + 1) % 4] * lane;
+		}
+		private bool DockCellFree(IntVec3 cell)
+		{
+			return cell.InBounds(Map) && !cell.GetThingList(Map).Any(t => t.def != ResourceBank.ThingDefOf.WallShipAirlockBeam);
 		}
 		public bool CanDock() //check if all clear, set dist
 		{
@@ -293,88 +297,60 @@ namespace SaveOurShip2
 				ResetDock();
 				return false;
 			}
-			dist = 0;
-			for (int i = 1; i < 4; i++)
+			for (dist = 0; dist < 3; dist++)
 			{
-				IntVec3 offset = GenAdj.CardinalDirections[First.Rotation.AsByte] * -i;
-				IntVec3 center = Position + offset;
-				IntVec3 first = First.Position + offset;
-				IntVec3 second = Second.Position + offset;
-				var grid = Map.thingGrid;
-				if (grid.ThingsAt(first).Any() || grid.ThingsAt(center).Any() || grid.ThingsAt(second).Any())
-				{
-					if (i == 1)
-						return false;
-					dist = i;
-					return true;
-				}
+				if (!DockCellFree(DockCell(dist, 1)) || !DockCellFree(DockCell(dist, 0)) || !DockCellFree(DockCell(dist, -1)))
+					return dist > 0;
 			}
-			dist = 4;
 			return true;
 		}
 		public void SpawnDock()
 		{
 			IntVec3 rot = GenAdj.CardinalDirections[First.Rotation.AsByte];
-			//place fake walls, floor, extend
-			for (int i = 1; i < dist + 1; i++)
+			//place floor and roof, extend
+			for (int i = 0; i < dist; i++)
 			{
-				IntVec3 offset = rot * -i;
-				if (i == dist) //register dock - ship part or extender at dist LR
+				for (int lane = 1; lane >= -1; lane--)
 				{
-					foreach (Thing t in (First.Position + offset).GetThingList(Map))
-					{
-						if (t.TryGetComp<CompShipCachePart>() != null) //connect to ship part //td check if edifice?
-						{
-							foreach (Thing t2 in (Second.Position + offset).GetThingList(Map))
-							{
-								if (t2.TryGetComp<CompShipCachePart>() != null)
-								{
-									dockedTo = t as Building;
-									mapComp.Docked.Add(this);
-									break;
-								}
-							}
-							break;
-						}
-						else if (t.TryGetComp<CompDockExtender>() != null) //to extender //td check for cheese
-						{
-							foreach (Thing t2 in (Second.Position + offset).GetThingList(Map))
-							{
-								var c2 = t2.TryGetComp<CompDockExtender>();
-								if (c2 != null)
-								{
-									dockedTo = c2.dockParent;
-									mapComp.Docked.Add(this);
-									break;
-								}
-							}
-							break;
-						}
-					}
-					break;
+					Thing thing = ThingMaker.MakeThing(ResourceBank.ThingDefOf.ShipAirlockBeamTile);
+					GenSpawn.Spawn(thing, DockCell(i, lane), Map);
+					thing.TryGetComp<CompDockExtender>().dockParent = this;
+					extenders.Add(thing as Building);
 				}
-
-				Thing thing;
-				if (dockedTo != null && (dockedTo?.Faction.HostileTo(Faction) ?? false))
-					thing = ThingMaker.MakeThing(ResourceBank.ThingDefOf.ShipAirlockBeamWallInert);
-				else
-					thing = ThingMaker.MakeThing(ResourceBank.ThingDefOf.ShipAirlockBeamWall);
-				GenSpawn.Spawn(thing, First.Position + offset, Map);
-				thing.TryGetComp<CompDockExtender>().dockParent = this;
-				extenders.Add(thing as Building);
-
-				thing = ThingMaker.MakeThing(ResourceBank.ThingDefOf.ShipAirlockBeamTile);
-				GenSpawn.Spawn(thing, Position + offset, Map);
-				thing.TryGetComp<CompDockExtender>().dockParent = this;
-				extenders.Add(thing as Building);
-
-				if (dockedTo != null && (dockedTo?.Faction.HostileTo(Faction) ?? false))
-					thing = ThingMaker.MakeThing(ResourceBank.ThingDefOf.ShipAirlockBeamWallInert);
-				else
-					thing = ThingMaker.MakeThing(ResourceBank.ThingDefOf.ShipAirlockBeamWall);
-				GenSpawn.Spawn(thing, Second.Position + offset, Map);
-				thing.TryGetComp<CompDockExtender>().dockParent = this;
-				extenders.Add(thing as Building);
+			}
+			//register dock - ship part or extender at dist LR
+			if (DockCell(dist, 1).InBounds(Map) && DockCell(dist, -1).InBounds(Map))
+			{
+				foreach (Thing t in DockCell(dist, 1).GetThingList(Map))
+				{
+					if (t.TryGetComp<CompShipCachePart>() != null) //connect to ship part //td check if edifice?
+					{
+						foreach (Thing t2 in DockCell(dist, -1).GetThingList(Map))
+						{
+							if (t2.TryGetComp<CompShipCachePart>() != null)
+							{
+								dockedTo = t as Building;
+								mapComp.Docked.Add(this);
+								break;
+							}
+						}
+						break;
+					}
+					else if (t.TryGetComp<CompDockExtender>() != null) //to extender //td check for cheese
+					{
+						foreach (Thing t2 in DockCell(dist, -1).GetThingList(Map))
+						{
+							var c2 = t2.TryGetComp<CompDockExtender>();
+							if (c2 != null)
+							{
+								dockedTo = c2.dockParent;
+								mapComp.Docked.Add(this);
+								break;
+							}
+						}
+						break;
+					}
+				}
 			}
 			//set temp
 			Room room = (Position - rot).GetRoom(Map);

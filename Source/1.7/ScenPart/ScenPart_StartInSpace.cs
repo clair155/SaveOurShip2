@@ -197,8 +197,6 @@ namespace SaveOurShip2
 			}
 
 			CameraJumper.TryJump(spaceMap.Center, spaceMap);
-			spaceMap.weatherManager.curWeather = ResourceBank.WeatherDefOf.OuterSpaceWeather;
-			spaceMap.weatherManager.lastWeather = ResourceBank.WeatherDefOf.OuterSpaceWeather;
 			spaceMap.Parent.SetFaction(Faction.OfPlayer);
 			Find.MapUI.Notify_SwitchedMap();
 			spaceMap.regionAndRoomUpdater.RebuildAllRegionsAndRooms();
@@ -222,13 +220,13 @@ namespace SaveOurShip2
 							b.SetFaction(Faction.OfPlayer);
 						}
 					}
+					ShipInteriorMod2.StartWithAir(spaceMap);
 				}
 			}
 			catch (Exception e)
 			{
 				Log.Warning(e.Message + "\n" + e.StackTrace);
 			}
-			AccessExtensions.Utility.RecacheSpaceMaps();
 			return spaceMap;
 		}
 		public override void PostGameStart() //spawn pawns, things

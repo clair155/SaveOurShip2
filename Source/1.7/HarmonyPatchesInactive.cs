@@ -20,7 +20,7 @@ namespace SaveOurShip2
     {
         public static bool Prefix(SteadyEnvironmentEffects __instance)
         {
-			return !__instance.map.IsSpace();
+			return !__instance.map.IsSOS2Space();
         }
     }*/
 
@@ -471,13 +471,13 @@ namespace SaveOurShip2
 		public static int AdditionalPathCost(Map map, TraverseParms parms, int index)
 		{
 			// Only run in space, and if pawn doesn't have a space suit
-			if (!map.IsSpace() || (!SaveOurShip2.ModSettings_SoS.useVacuumPathfinding && parms.pawn.Faction.IsPlayer)) return 0;
+			if (!map.IsSOS2Space() || (!SaveOurShip2.ModSettings_SoS.useVacuumPathfinding && parms.pawn.Faction.IsPlayer)) return 0;
 
 			// Find tile room
 			var room = map.cellIndices.IndexToCell(index).GetRoom(map);
 
 			// If room isn't space, zero extra cost
-			if (!room?.IsSpace() ?? true) return 0;
+			if (!room?.IsSOS2Space() ?? true) return 0;
 
 			// If room is space, cost depending on whether pawn is suited or not
 			return ShipInteriorMod2.EVAlevel(parms.pawn) > 6 ? SpaceTileCostSuited : SpaceTileCostUnsuited;
@@ -533,7 +533,7 @@ namespace SaveOurShip2
 		public static Danger ExtraDangerFor(Danger original, Room room, Pawn p, Map map)
 		{
 			// Always pass through deadly, if tile or map isn't space, return normal danger
-			if (original == Danger.Deadly || !map.IsSpace() || (!SaveOurShip2.ModSettings_SoS.useVacuumPathfinding && p.Faction.IsPlayer) || (!room?.IsSpace() ?? true))
+			if (original == Danger.Deadly || !map.IsSOS2Space() || (!SaveOurShip2.ModSettings_SoS.useVacuumPathfinding && p.Faction.IsPlayer) || (!room?.IsSOS2Space() ?? true))
 				return original;
 
 			return ShipInteriorMod2.EVAlevel(p) > 3 ? Danger.Some : Danger.Deadly;
@@ -1066,7 +1066,7 @@ namespace SaveOurShip2
 			{
 				return false;
 			}
-			if (__instance.Map.IsSpace() && (__instance.def.defName.Equals("ShuttleIncomingPersonal") || __instance.def == ThingDefOf.DropPodIncoming)) //dont breach roof with small pods in space
+			if (__instance.Map.IsSOS2Space() && (__instance.def.defName.Equals("ShuttleIncomingPersonal") || __instance.def == ThingDefOf.DropPodIncoming)) //dont breach roof with small pods in space
 			{
 				return false;
 			}

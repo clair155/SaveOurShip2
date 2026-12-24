@@ -326,7 +326,7 @@ namespace SaveOurShip2
 						return true;
 					}
 					//from ground
-					else if (!parent.Map.IsSpace())
+					else if (!parent.Map.IsSOS2Space())
 					{
 						if (refuelComp != null && refuelComp.FuelPercentOfMax < 0.8f)
 						{

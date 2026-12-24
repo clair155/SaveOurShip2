@@ -13,7 +13,7 @@ namespace SaveOurShip2
 			{
 				bool hasPlating = false;
 				bool hasRestrictedBay = false;
-				HasPlatingAndRestrictedBayFor(def, loc, map, out hasPlating, out hasRestrictedBay);
+				HasPlatingAndRestrictedBayFor(def, vec, map, out hasPlating, out hasRestrictedBay);
 				if (hasRestrictedBay)
 					return false;
 				if (!hasPlating)

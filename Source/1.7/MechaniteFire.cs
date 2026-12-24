@@ -1,71 +1,89 @@
-﻿using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using RimWorld;
 using UnityEngine;
 using Verse;
-using RimWorld;
+using VEF.Things;
 
 namespace SaveOurShip2
 {
-	class MechaniteFire : Fire
+	//a VEF fire that disassembles anything with hit points, even what does not burn. It ends when nothing is left
+	public class MechaniteFire : CustomFire
 	{
 		int lastDamageTick = Find.TickManager.TicksGame;
-
-		public override string Label
-		{
-			get
-			{
-				if (parent != null)
-				{
-					return TranslatorFormattedStringExtensions.Translate("SoS.MechanitesOn", parent.LabelCap, parent);
-				}
-				return def.label;
-			}
-		}
-
-		public override string InspectStringAddon => TranslatorFormattedStringExtensions.Translate("SoS.MechanitesDisassembling") + " (" +
-			TranslatorFormattedStringExtensions.Translate("SoS.MechaniteSizeLower", (fireSize * 100f).ToString("F0")) + ")";
-
-		public new void DoFireDamage(Thing targ)
-		{
-			int num = GenMath.RoundRandom(Mathf.Clamp(0.025f + 0.0072f * fireSize, 0.025f, 0.1f) * 1200f);
-			if (num < 1)
-			{
-				num = 1;
-			}
-			Pawn pawn = targ as Pawn;
-			if (pawn != null)
-			{
-				BattleLogEntry_DamageTaken battleLogEntry_DamageTaken = new BattleLogEntry_DamageTaken(pawn, RulePackDefOf.DamageEvent_Fire);
-				Find.BattleLog.Add(battleLogEntry_DamageTaken);
-				DamageInfo dinfo = new DamageInfo(DamageDefOf.Flame, num, 0f, -1f, this);
-				dinfo.SetBodyRegion(BodyPartHeight.Undefined, BodyPartDepth.Outside);
-				targ.TakeDamage(dinfo).AssociateWithLog(battleLogEntry_DamageTaken);
-				if (pawn.apparel != null && pawn.apparel.WornApparel.TryRandomElement(out Apparel result))
-				{
-					result.TakeDamage(new DamageInfo(DamageDefOf.Flame, num, 0f, -1f, this));
-				}
-				lastDamageTick = Find.TickManager.TicksGame;
-			}
-			else
-			{
-				if (targ.def.useHitPoints && targ.HitPoints < num && Rand.Chance(0.3f))
-				{
-					targ.Destroy(DestroyMode.Deconstruct);
-				}
-				else
-					targ.TakeDamage(new DamageInfo(DamageDefOf.Flame, num, 0f, -1f, this));
-				lastDamageTick = Find.TickManager.TicksGame;
-			}
-		}
 
 		protected override void Tick()
 		{
 			base.Tick();
 			if (Find.TickManager.TicksGame > lastDamageTick + 600)
 				Destroy();
+		}
+
+		protected override void DoComplexCalcs()
+		{
+			bool inDoorway = false;
+			FlammableList.Clear();
+			if (parent != null)
+				FlammableList.Add(parent);
+			else
+			{
+				foreach (Thing thing in Position.GetThingList(Map))
+				{
+					if (thing is Building_Door)
+						inDoorway = true;
+					if (thing.def.useHitPoints)
+						FlammableList.Add(thing);
+				}
+			}
+			if (FlammableList.Count == 0 && Position.GetTerrain(Map).extinguishesFire)
+			{
+				Destroy();
+				return;
+			}
+			if (FlammableList.TryRandomElement(out Thing target))
+			{
+				IntVec3 position = Position;
+				Map map = Map;
+				DoFireDamage(target);
+				if (target.Destroyed)
+					GenExplosion.DoExplosion(position, map, 1.9f, Def.fireDamageDef, null);
+			}
+			if (!Spawned)
+				return;
+
+			GenTemperature.PushHeat(Position, Map, fireSize * Def.heatPerFireSize * (inDoorway ? HeatFactorWhenDoorPresent : 1f));
+			if (Rand.Value < 0.4f)
+				WeatherBuildupUtility.AddSnowRadial(Position, Map, fireSize * Def.snowClearRadiusPerFireSize, -fireSize * Def.snowClearDepthPerFireSize);
+			fireSize = Mathf.Min(fireSize + Def.fireBaseGrowth, Def.maxFireSize);
+			if (Map.weatherManager.RainRate > 0.01f && VulnerableToRain())
+				TakeDamage(new DamageInfo(Def.extinguishDamageDef, RainExtinguishDamage));
+		}
+
+		protected override void DoFireDamage(Thing targ)
+		{
+			if (!(targ is Pawn) && targ.def.useHitPoints && targ.HitPoints < Def.damageBase + Def.damagePerFireSize * fireSize && Rand.Chance(0.3f))
+				targ.Destroy(DestroyMode.Deconstruct);
+			else
+				base.DoFireDamage(targ);
+			lastDamageTick = Find.TickManager.TicksGame;
+		}
+
+		protected override void TrySpread()
+		{
+			if (Rand.Chance(Def.chanceForNonAdjacentSpread))
+			{
+				IntVec3 target = Position + GenRadial.ManualRadialPattern[Rand.RangeInclusive(10, 20)];
+				if (target.InBounds(Map) && GenSight.LineOfSight(Position, target, Map, CellRect.SingleCell(Position), CellRect.SingleCell(target)))
+					SpawnSpark(target);
+				return;
+			}
+			IntVec3 cell = Position + GenRadial.ManualRadialPattern[Rand.RangeInclusive(1, 8)];
+			if (!cell.InBounds(Map))
+				return;
+			MechaniteFire other = cell.GetFirstThing<MechaniteFire>(Map);
+			if (other != null)
+				other.fireSize += 0.1f;
+			else
+				CustomFireUtility.TryStartCustomFireIn(cell, Map, Rand.Range(0.1f, 0.2f), instigator, Def);
 		}
 	}
 }

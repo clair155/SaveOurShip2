@@ -9,9 +9,6 @@
 					<onlyIfInDanger>true</onlyIfInDanger>
 				</li>
 				<li Class="SaveOurShip2.JobGiver_RepairShields"/>
-				<li Class="SaveOurShip2.JobGiver_FightMechanitesNearPoint">
-					<maxDistFromPoint>99</maxDistFromPoint>
-				</li>
 				<li Class="JobGiver_FightFiresNearPoint">
 					<maxDistFromPoint>99</maxDistFromPoint>
 				</li>

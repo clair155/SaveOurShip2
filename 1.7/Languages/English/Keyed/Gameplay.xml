@@ -172,8 +172,10 @@
 	<SoS.StatsShipHeatMaximumShort>maximum</SoS.StatsShipHeatMaximumShort>
 	<SoS.StatsShipHeatMaximum>Heat maximum: {0}</SoS.StatsShipHeatMaximum>
 	<SoS.StatsShipCombatRating>Combat rating: {0}</SoS.StatsShipCombatRating>
-	<SoS.StatsShipCombatThrust>Ship Thrust/Weight ratio: {0}</SoS.StatsShipCombatThrust>
-	<SoS.StatsShipCombatMapThrust>Fleet Thrust/Weight ratio: {0}</SoS.StatsShipCombatMapThrust>
+	<SoS.StatsShipCombatThrust>Current thrust/weight ratio: {0}</SoS.StatsShipCombatThrust>
+	<SoS.StatsShipCombatThrustMax>Maximum thrust/weight ratio: {0}</SoS.StatsShipCombatThrustMax>
+	<SoS.StatsShipCombatMapThrust>Fleet thrust/weight ratio: {0}</SoS.StatsShipCombatMapThrust>
+	<SoS.StatsShipPerFuelUse>Fuel use per tick: {0}</SoS.StatsShipPerFuelUse>
 	<SoS.ReportInterReady>Ready for interstellar travel.</SoS.ReportInterReady>
 	<SoS.ReportInterNotReady>Not ready for interstellar travel:</SoS.ReportInterNotReady>
 	<SoS.ReportNeedPilot>Ship requires either a pilot or an AI core.</SoS.ReportNeedPilot>
@@ -208,6 +210,7 @@
 	<SoS.MoveFailFuel>Not enough fuel to move ship, required {0} fuel</SoS.MoveFailFuel>
 	<SoS.MoveFailFaction>Ship from another faction next to target area. Move aborted.</SoS.MoveFailFaction>
 	<SoS.MoveFailCombat>Main ship map is in battle.</SoS.MoveFailCombat>
+	<SoS.MoveFailLanding>The ship in orbit is flying down to the planet.</SoS.MoveFailLanding>
 	<SoS.Land>Land ship ({0})</SoS.Land>
 	<SoS.LandDesc>Land this ship near {0}</SoS.LandDesc>
 	<!-- Used in 2 above strings as key filler when there in actual location to land available -->
@@ -465,9 +468,9 @@
 	<SoSMustDesignateWreckage>Must designate wrecked starship hull</SoSMustDesignateWreckage>
 	<SoS.UnDockWarning>Warning: Moving a ship while docked will release all docking clamps.</SoS.UnDockWarning>
 	<SoS.ExpelSuperheatedAir>Expel superheated air</SoS.ExpelSuperheatedAir>
-	<SoS.ExpelSuperheatedAirDesc>Use this vent to expel superheated air from the room. The process will damage (or even destroy when out of HP) your ship's life-support system(s) based on the size of the room, split evenly between systems (currently {0} each).\n\nAny non-EVA-capable pawns in the room will suffer explosive decompression!</SoS.ExpelSuperheatedAirDesc>
+	<SoS.ExpelSuperheatedAirDesc>Use this vent to expel superheated air from the room. The process will damage (or even destroy when out of HP) your ship's oxygen pump(s) based on the size of the room, split evenly between them (currently {0} each).\n\nAny non-EVA-capable pawns in the room will suffer explosive decompression!</SoS.ExpelSuperheatedAirDesc>
 	<SoS.AirNotSuperheated>Air is not superheated</SoS.AirNotSuperheated>
-	<SoS.NoLifeSupport>No active life support</SoS.NoLifeSupport>
+	<SoS.NoLifeSupport>No active oxygen pump</SoS.NoLifeSupport>
 	<SoS.HeatDepletionLevel>Depletion level: {0}</SoS.HeatDepletionLevel>
 	<SoS.BreakCloakAtHeat>Break cloak at depletion level</SoS.BreakCloakAtHeat>
 	<SoS.BreakCloakAtHeatDesc>When the ship's coolant depletion reaches this percentage, disable cloaking device(s) so that it can recover.</SoS.BreakCloakAtHeatDesc>
@@ -728,6 +731,21 @@ Successful dodge means miss by a lot, projectile doesn't even enter target map.<
 	<SoS.DodgeLeftDesc>Dodge incoming shots, engaging right side RCS thrusters and moving ship to the left.</SoS.DodgeLeftDesc>
 	<SoS.DodgeRight>Dodge right</SoS.DodgeRight>
 	<SoS.DodgeRightDesc>Dodge incoming shots, engaging left side RCS thrusters and moving ship to the right.</SoS.DodgeRightDesc>
+
+	<SOS.NeedGravEngine>Ship requires a grav engine to launch.</SOS.NeedGravEngine>
+	<SOS.MultipleGravEngines>Ship cannot launch because multiple grav engines are present.</SOS.MultipleGravEngines>
+	<SoS.GravFieldWarning>Warning: The grav engine can only carry {0} cells of this ship. The other {1} cells and everything on them will be left behind. Build grav field extenders to make the grav field larger.\n\nDo you want to continue anyway?</SoS.GravFieldWarning>
+	<SOS.NeedMannedConsoles>Ship requires manned consoles.</SOS.NeedMannedConsoles>
+	<SOS.NeedMannedPilotConsole>Ship requires a manned pilot console to launch this size.</SOS.NeedMannedPilotConsole>
+	<SOS.NeedMannedPilotBridge>Ship requires a manned pilot bridge to launch this size.</SOS.NeedMannedPilotBridge>
+	<SOS.NeedMannedCopilotConsole>Ship requires a manned copilot console to launch this size.</SOS.NeedMannedCopilotConsole>
+	<SOS.NeedMannedTwoCopilotConsole>Ship requires two manned copilot consoles to launch this size.</SOS.NeedMannedTwoCopilotConsole>
+	<SOS.NeedAI>Ship requires AI assistance to launch this size.</SOS.NeedAI>
+	<SoS.ChangePower>Change power output</SoS.ChangePower>
+	<SoS.ChangePowerDesc>Change the ship's power output. \nThe higher the power, the more energy it wastes. Wasting energy offset is 0.2 for each level, so it's more efficient to keep it at a moderate level if you are not in a hurry. \n\nCurrent level: {0}</SoS.ChangePowerDesc>
+	<SoS.HoveringShip>Hover ship</SoS.HoveringShip>
+	<SoS.HoveringShipDesc>Start the ship hover sequence with the current configuration. Ship will hover over the surface, it's useful if you intend to land at locations on the planet.</SoS.HoveringShipDesc>
+	<SoS.SpeedDownForLanding>Speed slowed down as approaching the destination.</SoS.SpeedDownForLanding>
 	
 	<!-- Stashed ship quest -->
 	<SoS.StashedShip.RequestOptionParent>Request stashed ship location</SoS.StashedShip.RequestOptionParent>

@@ -117,7 +117,7 @@ namespace SaveOurShip2
 			foreach (IntVec3 v in Area)
 			{
 				RoofDef roof = map.roofGrid.RoofAt(v);
-				if (!v.InBounds(map) || v.InNoBuildEdgeArea(map) || (roof != null && roof.isThickRoof) || !v.GetTerrain(map).affordances.Contains(TerrainAffordanceDefOf.Heavy) || v.Fogged(map) || v.GetThingList(map).Any(t => t is Building b && b.Faction != Faction.OfPlayer))
+				if (!v.InBounds(map) || v.InNoBuildEdgeArea(map) || (roof != null && roof.isThickRoof) || !(v.GetTerrain(map) == TerrainDefOf.Space || v.GetTerrain(map).affordances.Contains(TerrainAffordanceDefOf.Heavy)) || v.Fogged(map) || v.GetThingList(map).Any(t => t is Building b && b.Faction != Faction.OfPlayer))
 				{
 					Messages.Message(TranslatorFormattedStringExtensions.Translate("SoS.BlueprintFailed"), parent, MessageTypeDefOf.NegativeEvent);
 					return;
@@ -144,7 +144,15 @@ namespace SaveOurShip2
 					|| (tier == 2 && def.building.shipPart && comp != null && !comp.Plating)
 					|| (tier == 3 && !def.building.shipPart))
 				{
-					if (GenConstruct.CanPlaceBlueprintAt(def, v, shape.rot, map))
+					if (tier == 1 && !comp.Plating && v.GetTerrain(map) == TerrainDefOf.Space) //in space the hull needs a floor to stand on, it is placed with tier 2
+					{
+						foreach (IntVec3 cell in GenAdj.OccupiedRect(v, shape.rot, def.size))
+						{
+							if (GenConstruct.CanPlaceBlueprintAt(ResourceBank.ThingDefOf.ShipHullTile, cell, Rot4.North, map))
+								GenConstruct.PlaceBlueprintForBuild(ResourceBank.ThingDefOf.ShipHullTile, cell, map, Rot4.North, Faction.OfPlayer, null);
+						}
+					}
+					else if (GenConstruct.CanPlaceBlueprintAt(def, v, shape.rot, map))
 					{
 						ThingDef stuff = GenStuff.DefaultStuffFor(def);
 						if (def.MadeFromStuff)
@@ -160,7 +168,7 @@ namespace SaveOurShip2
 			{
 				ThingDef def = ThingDef.Named(shipDef.core.shapeOrDef);
 				IntVec3 v = new IntVec3(pos.x + shipDef.core.x + 1, 0, pos.z + shipDef.core.z + 1);
-				if (GenConstruct.CanPlaceBlueprintAt(def, v, shipDef.core.rot, map))
+				if (def.blueprintDef != null && GenConstruct.CanPlaceBlueprintAt(def, v, shipDef.core.rot, map))
 					GenConstruct.PlaceBlueprintForBuild(def, v, map, shipDef.core.rot, Faction.OfPlayer, null);
 			}
 		}

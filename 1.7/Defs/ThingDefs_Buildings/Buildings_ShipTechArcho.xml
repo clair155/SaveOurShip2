@@ -40,7 +40,6 @@
 		<comps>
 			<li Class="SaveOurShip2.CompProps_ShipCachePart">
 				<isHull>true</isHull>
-				<hermetic>true</hermetic>
 				<archotech>true</archotech>
 				<roof>true</roof>
 			</li>
@@ -105,7 +104,6 @@
 		<comps>
 			<li Class="SaveOurShip2.CompProps_ShipCachePart">
 				<isHull>true</isHull>
-				<hermetic>true</hermetic>
 				<archotech>true</archotech>
 				<roof>true</roof>
 			</li>
@@ -147,7 +145,6 @@
 		<description>Angled armor for a ship's outer hull, designed by an archotech.</description>
 		<comps>
 			<li Class="SaveOurShip2.CompProps_ShipCachePart">
-				<hermetic>true</hermetic>
 			</li>
 			<li Class="SaveOurShip2.CompProps_ResearchUnlock">
 				<unlock>ArchotechUplink</unlock>
@@ -307,7 +304,6 @@
 		<comps>
 			<li Class="SaveOurShip2.CompProps_ShipCachePart">
 				<isHull>true</isHull>
-				<hermetic>true</hermetic>
 				<archotech>true</archotech>
 				<roof>true</roof>
 			</li>
@@ -395,7 +391,6 @@
 		<comps>
 			<li Class="SaveOurShip2.CompProps_ShipCachePart">
 				<isHull>true</isHull>
-				<hermetic>true</hermetic>
 				<archotech>true</archotech>
 				<roof>true</roof>
 			</li>
@@ -469,7 +464,6 @@
 			<li Class="SaveOurShip2.CompProps_ShipCachePart">
 				<isHull>true</isHull>
 				<isPlating>true</isPlating>
-				<hermetic>true</hermetic>
 				<archotech>true</archotech>
 				<roof>true</roof>
 			</li>
@@ -578,7 +572,6 @@
 		<comps>
 			<li Class="SaveOurShip2.CompProps_ShipCachePart">
 				<isPlating>true</isPlating>
-				<hermetic>true</hermetic>
 				<archotech>true</archotech>
 				<roof>true</roof>
 			</li>
@@ -632,7 +625,6 @@
 		<designationCategory>Ship</designationCategory>
 		<comps>
 			<li Class="SaveOurShip2.CompProps_ShipCachePart">
-				<hermetic>true</hermetic>
 			</li>
 			<li Class="CompProperties_Power">
 				<compClass>CompPowerTrader</compClass>
@@ -1209,7 +1201,6 @@
 		<resourcesFractionWhenDeconstructed>1</resourcesFractionWhenDeconstructed>
 		<comps>
 			<li Class="SaveOurShip2.CompProps_ShipCachePart">
-				<hermetic>true</hermetic>
 			</li>
 			<li Class="SaveOurShip2.CompProps_SpinalMount">
 				<emits>false</emits>
@@ -1356,7 +1347,6 @@
 		<resourcesFractionWhenDeconstructed>1</resourcesFractionWhenDeconstructed>
 		<comps>
 			<li Class="SaveOurShip2.CompProps_ShipCachePart">
-				<hermetic>true</hermetic>
 			</li>
 			<li Class="SaveOurShip2.CompProps_SpinalMount">
 				<emits>false</emits>
@@ -1485,6 +1475,7 @@
 		<explosionAffectOutsidePartsOnly>false</explosionAffectOutsidePartsOnly>
 		<explosionHeatEnergyPerCell>5</explosionHeatEnergyPerCell>
 		<explosionCellMote>Mote_BlastMechanite</explosionCellMote>
+		<explosionCellFleck>BlastMechaniteFlame</explosionCellFleck>
 		<explosionColorCenter>(0.6, 0.6, 0.6)</explosionColorCenter>
 		<explosionColorEdge>(0.2, 0.2, 0.2)</explosionColorEdge>
 		<soundExplosion>DispensePaste</soundExplosion>
@@ -1502,20 +1493,57 @@
 			<fadeOutTime>0.2</fadeOutTime>
 		</mote>
 	</ThingDef>
-	<ThingDef>
+	<VEF.Things.CustomFireDef ParentName="FF_FireBase">
 		<defName>MechaniteFire</defName>
 		<label>disassembler mechanites</label>
 		<thingClass>SaveOurShip2.MechaniteFire</thingClass>
-		<category>Attachment</category>
-		<tickerType>Normal</tickerType>
 		<graphicData>
 			<texPath>Things/Special/MechaniteFire</texPath>
-			<graphicClass>Graphic_Flicker</graphicClass>
-			<shaderType>TransparentPostLight</shaderType>
 		</graphicData>
-		<altitudeLayer>PawnState</altitudeLayer>
-		<useHitPoints>false</useHitPoints>
-	</ThingDef>
+		<comps Inherit="False" />
+		<fireBaseGrowth>0.1</fireBaseGrowth> <!-- does not depend on how well a thing burns -->
+		<damageBase>30</damageBase>
+		<damagePerFireSize>8.64</damagePerFireSize>
+		<damageRange>30~120</damageRange>
+		<heatPerFireSize>16</heatPerFireSize>
+		<vacuumExtinguishDamage>0</vacuumExtinguishDamage>
+		<vacuumAffectsFireSizeGrowth>false</vacuumAffectsFireSizeGrowth>
+		<throwSmoke>false</throwSmoke>
+		<throwFireGlow>false</throwFireGlow>
+		<translationKeyFireOn>SoS.MechanitesOn</translationKeyFireOn>
+		<translationKeyBurning>SoS.MechanitesDisassembling</translationKeyBurning>
+		<translationKeyFireSizeLower>SoS.MechaniteSizeLower</translationKeyFireSizeLower>
+		<sparkDef>MechaniteSpark</sparkDef>
+		<fireDamageDef>BombMechanite</fireDamageDef>
+		<modExtensions>
+			<li Class="FireFlamework.FireDefExtension">
+				<MicroSparksFleckDef>MechaniteMicroSparks</MicroSparksFleckDef>
+				<FireAdjective>Mechanite</FireAdjective>
+			</li>
+		</modExtensions>
+	</VEF.Things.CustomFireDef>
+	<FleckDef ParentName="FleckBase_Thrown">
+		<defName>MechaniteMicroSparks</defName>
+		<graphicData>
+			<texPath>Things/Mote/MechaniteMicroSparks</texPath>
+			<shaderType>MoteGlow</shaderType>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<fadeInTime>0.75</fadeInTime>
+		<solidTime>0.5</solidTime>
+		<fadeOutTime>0.65</fadeOutTime>
+	</FleckDef>
+	<FleckDef ParentName="FleckBase">
+		<defName>BlastMechaniteFlame</defName>
+		<graphicData>
+			<texPath>Things/Mote/BlastMechaniteFlame</texPath>
+			<shaderType>MoteGlow</shaderType>
+			<renderInstanced>true</renderInstanced>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<solidTime>0</solidTime>
+		<fadeOutTime>0.2</fadeOutTime>
+	</FleckDef>
 	<ThingDef>
 		<defName>MechaniteSpark</defName>
 		<label>disassembler mechanites</label>

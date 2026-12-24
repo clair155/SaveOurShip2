@@ -45,7 +45,7 @@ namespace SaveOurShip2
 			{
 				return;
 			}
-			if (!OptimizeMatter || !parent.Spawned || !OptimizationProject.IsFinished || parent.Map.IsSpace() && parent.Map.GetComponent<ShipMapComp>().ShipMapState != ShipMapState.nominal || parent.Map.mapPawns.AllPawns.Where(p => !p.IsPrisoner && !p.InContainerEnclosed && p.HostileTo(Faction.OfPlayer)).Any())
+			if (!OptimizeMatter || !parent.Spawned || !OptimizationProject.IsFinished || parent.Map.IsSOS2Space() && parent.Map.GetComponent<ShipMapComp>().ShipMapState != ShipMapState.nominal || parent.Map.mapPawns.AllPawns.Where(p => !p.IsPrisoner && !p.InContainerEnclosed && p.HostileTo(Faction.OfPlayer)).Any())
 			{
 				return;
 			}
@@ -134,7 +134,8 @@ namespace SaveOurShip2
 			{
 				ShipInteriorMod2.MoveShipFlag = true;
 				TerrainDef terrain = parent.Map.terrainGrid.TerrainAt(c);
-				bool nonShipTerrain = terrain != ResourceBank.TerrainDefOf.FakeFloorInsideShip && terrain != ResourceBank.TerrainDefOf.FakeFloorInsideShip &&
+				TerrainDef foundation = parent.Map.terrainGrid.FoundationAt(c);
+				bool nonShipTerrain = terrain != TerrainDefOf.Substructure && terrain != ResourceBank.TerrainDefOf.VGE_GravshipSubscaffold &&
 									  terrain != ResourceBank.TerrainDefOf.FakeFloorInsideShipMech && terrain != ResourceBank.TerrainDefOf.ShipWreckageTerrain &&
 									  terrain != ResourceBank.TerrainDefOf.FakeFloorInsideShipFoam;
 				if (nonShipTerrain)
@@ -151,7 +152,11 @@ namespace SaveOurShip2
 					FleckMaker.ThrowSmoke(replacement.DrawPos, parent.Map, 2);
 				}
 				parent.Map.roofGrid.SetRoof(c, ResourceBank.RoofDefOf.RoofShip);
-				if (nonShipTerrain)
+				if (foundation != null && foundation == ResourceBank.TerrainDefOf.VGE_GravshipSubarmor)
+				{
+					parent.Map.terrainGrid.SetFoundation(c, foundation);
+				}
+				if (nonShipTerrain && terrain != foundation)
 				{
 					parent.Map.terrainGrid.SetTerrain(c, terrain);
 				}

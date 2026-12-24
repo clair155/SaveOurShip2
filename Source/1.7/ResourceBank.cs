@@ -99,6 +99,8 @@ namespace SaveOurShip2
 			public static ThingDef ShipAirlockWrecked;
 			public static ThingDef ShipHullTileWrecked;
 			public static ThingDef ShipHullTile;
+			[MayRequire("vanillaexpanded.gravship")]
+			public static ThingDef ScaffoldTile;
 			public static ThingDef ShipHullTileMech;
 			public static ThingDef ShipHullTileArchotech;
 			public static ThingDef ShipHullfoamTile;
@@ -106,6 +108,7 @@ namespace SaveOurShip2
 			public static ThingDef ShipAirlockArchotech;
 			public static ThingDef ShipAirlockMech;
 			public static ThingDef ShipAirlockBeam;
+			public static ThingDef WallShipAirlockBeam;
 			public static ThingDef ShipAirlockBeamWall;
 			public static ThingDef ShipAirlockBeamWallInert;
 			public static ThingDef ShipAirlockBeamTile;
@@ -151,8 +154,6 @@ namespace SaveOurShip2
 			public static ThingDef BlackBoxAI;
 			public static ThingDef Ship_DamagedReactor;
 			public static ThingDef Weapon_GrenadeMechanite;
-			public static ThingDef Apparel_SpaceSuitHelmet;
-			public static ThingDef Apparel_SpaceSuitBody;
 			public static ThingDef JTDriveSalvage;
 			public static ThingDef ShipCombatShieldGeneratorMini;
 			public static ThingDef ShipHardpointSmall;
@@ -206,6 +207,8 @@ namespace SaveOurShip2
 			public static ThingDef ChemfuelTank;
 			[MayRequireOdyssey]
 			public static ThingDef LargeChemfuelTank;
+			[MayRequireOdyssey]
+			public static ThingDef TempGravEngine;
 		}
 
 		// Base game makes Defs from missing DLCs null so can't even use names, have to declare them separately:
@@ -226,8 +229,7 @@ namespace SaveOurShip2
 		[DefOf]
 		public static class TerrainDefOf
 		{
-			public static TerrainDef EmptySpace;
-			public static TerrainDef FakeFloorInsideShip;
+			public static TerrainDef FakeFloorInsideShip; //only in saves from before substructure was used
 			public static TerrainDef FakeFloorInsideShipMech;
 			public static TerrainDef FakeFloorInsideShipArchotech;
 			public static TerrainDef ShipWreckageTerrain;
@@ -236,6 +238,18 @@ namespace SaveOurShip2
 			public static TerrainDef Slate_Rough;
 			public static TerrainDef Sandstone_Rough;
 			public static TerrainDef Marble_Rough;
+			[MayRequire("vanillaexpanded.gravship")]
+			public static TerrainDef VGE_GravshipSubscaffold;
+			[MayRequire("vanillaexpanded.gravship2")]
+			public static TerrainDef VGE_GravshipSubarmor;
+			[MayRequire("vanillaexpanded.gravship2")]
+			public static TerrainDef VGE_AncientSubstructure;
+			[MayRequire("vanillaexpanded.gravship2")]
+			public static TerrainDef VGE_EnemySubstructure;
+			[MayRequire("vanillaexpanded.gravship2")]
+			public static TerrainDef VGE_EnemyDamagedSubstructure;
+			[MayRequire("vanillaexpanded.gravship2")]
+			public static TerrainDef VGE_EnemySubarmor;
 		}
 
 		[DefOf]
@@ -282,12 +296,6 @@ namespace SaveOurShip2
 		}
 
 		[DefOf]
-		public static class BiomeDefOf
-		{
-			public static BiomeDef OuterSpaceBiome;
-		}
-
-		[DefOf]
 		public static class StorytellerDefOf
 		{
 			public static StorytellerDef Sara;
@@ -317,12 +325,6 @@ namespace SaveOurShip2
 		}
 
 		[DefOf]
-		public static class WeatherDefOf
-		{
-			public static WeatherDef OuterSpaceWeather;
-		}
-
-		[DefOf]
 		public static class GameConditionDefOf
 		{
 			public static GameConditionDef SpaceDebris;
@@ -348,10 +350,6 @@ namespace SaveOurShip2
 		[DefOf]
 		public static class StatDefOf
 		{
-			public static StatDef DecompressionResistance;
-			public static StatDef DecompressionResistanceOffset;
-			public static StatDef HypoxiaResistance;
-			public static StatDef HypoxiaResistanceOffset;
 			public static StatDef VacuumSpeedMultiplier;
 		}
 

@@ -24,13 +24,7 @@ namespace SaveOurShip2
 			{
 				try
 				{
-					bool targetMapLarger = false; //if target map is larger, allow only up to origin map size
-					Map originMap = ShipInteriorMod2.shipOriginMap;
-					if (originMap != null && (originMap.Size.x < map.Size.x || originMap.Size.z < map.Size.z))
-					{
-						targetMapLarger = true;
-					}
-					bool blastCapable = ship.canBlastLand;
+					ShipMapComp mapComp = map.GetComponent<ShipMapComp>();
 					AcceptanceReport result = true;
 					IEnumerable<SketchEntity> entities;
 					if (ship.extenderSketch != null)
@@ -45,55 +39,12 @@ namespace SaveOurShip2
 							result = false;
 							break;
 						}
-						if (GenGrid.InNoBuildEdgeArea(vec, map) || (targetMapLarger && (vec.x > originMap.Size.x || vec.z > originMap.Size.z)))
+						//same rules as for a landing gravship, but nothing is cleared away for a ship that is moved by a salvage bay
+						if (!Designator_MoveGravship.IsValidCell(vec, map) || vec.Roofed(map) || mapComp.MapShipCells.ContainsKey(vec)
+							|| vec.GetThingList(map).Any(t => t is Building b && (b.def.passability == Traversability.Impassable || b is Building_SteamGeyser)))
 						{
 							current.DrawGhost(vec, ShipMoveBlueprint.BlockedColor);
 							result = false;
-							continue;
-						}
-						if (blastCapable)
-						{
-							//a plasma-armed ship bombards its own landing site clear - obstructed cells are allowed,
-							//but overhead mountain and steam geysers can never be breached
-							if (BlastLanding.CellIsHardBlocked(vec, map))
-							{
-								current.DrawGhost(vec, ShipMoveBlueprint.BlockedColor);
-								result = false;
-								continue;
-							}
-							if (BlastLanding.CellNeedsBlast(vec, map))
-								current.DrawGhost(vec, ShipMoveBlueprint.BlastColor);
-							continue;
-						}
-						bool isSpawnBlocked = current.IsSpawningBlocked(vec, map) && map.terrainGrid.TerrainAt(vec) != TerrainDefOf.Space;
-						if (isSpawnBlocked || map.roofGrid.Roofed(vec))
-						{
-							current.DrawGhost(vec, ShipMoveBlueprint.BlockedColor);
-							//follow-through on the legal gate in BlastLanding.CanBlastLand, not a technical need:
-							//only advertise "a plasma-armed ship could clear this" to players who can have one -
-							//and only for cells a blast could actually clear, or the advice is a lie (e.g.
-							//overhead mountain is roofed AND hard-blocked; no plasma refit will ever land there)
-							if (ModsConfig.OdysseyActive && !BlastLanding.CellIsHardBlocked(vec, map))
-								result = new AcceptanceReport(TranslatorFormattedStringExtensions.Translate("SoS.BlastLandingUnavailable"));
-							else
-								result = false;
-							continue;
-						}
-						foreach (Thing t in vec.GetThingList(map))
-						{
-							if (t is Building b)
-							{
-								if (b.def.passability == Traversability.Impassable || b is Building_SteamGeyser)
-								{
-									current.DrawGhost(vec, ShipMoveBlueprint.BlockedColor);
-									//same legal-gate + hard-block follow-through as the roofed/blocked case above
-									if (ModsConfig.OdysseyActive && !BlastLanding.CellIsHardBlocked(vec, map))
-										result = new AcceptanceReport(TranslatorFormattedStringExtensions.Translate("SoS.BlastLandingUnavailable"));
-									else
-										result = false;
-									break;
-								}
-							}
 						}
 					}
 					if (ship.conflictSketch != null && !ship.conflictSketch.Entities.NullOrEmpty())

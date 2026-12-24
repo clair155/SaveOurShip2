@@ -35,7 +35,7 @@ namespace SaveOurShip2
 			}
 			// Saving alert space: if player movement is blocked alers shows that and culprit wrecks.
 			// if not, one alert shows both enemy and player TWRs.
-			float playerTWR = playerMapComp.SlowestThrustRatio(out SpaceShipCache blockingShip, out SpaceShipCache slowestPlayerShip);
+			float playerTWR = playerMapComp.SlowestThrustRatio(out SpaceShipCache blockingShip, out SpaceShipCache slowestPlayerShip, maxThrust: true);
 			if (playerTWR < Mathf.Epsilon)
 			{
 				defaultPriority = AlertPriority.High;
@@ -48,7 +48,7 @@ namespace SaveOurShip2
 			{
 				// Player can move
 				defaultPriority = AlertPriority.Medium;
-				float enemyTWR = enemyMapComp.SlowestThrustRatio(out SpaceShipCache blockingShipEnemy, out SpaceShipCache slowestEnemyShip);
+				float enemyTWR = enemyMapComp.SlowestThrustRatio(out SpaceShipCache blockingShipEnemy, out SpaceShipCache slowestEnemyShip, maxThrust: true);
 				defaultLabel = "SoS.Alert.TWR".Translate(playerTWR.ToString("F2"), enemyTWR.ToString("F2"));
 				string playerSlowestLabel = slowestPlayerShip != null ? slowestPlayerShip.GetLabel() : "";
 				string enemySlowestLabel = slowestEnemyShip != null ? slowestEnemyShip.GetLabel() : "";

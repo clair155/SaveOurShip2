@@ -9,7 +9,6 @@ namespace SaveOurShip2
 		public bool isHardpoint = false; //hardpoint exclusive, can only place ship turrets or non shipparts on them
 		public bool isHull = false;
 		public bool isCorner = false; //corners do not spawn terrain under
-		public bool hermetic = false; //used for vacuum SpaceRoomCheck only
 		public bool roof = false; //on plating and walls (since RW roofs everything)
 
 		public bool Hull => !isPlating && isHull; //hull only
@@ -22,6 +21,9 @@ namespace SaveOurShip2
 		public bool archotech = false;
 		public bool wreckage = false;
 		public bool foam = false;
+
+		public bool SpecialFloor => mechanoid || archotech || wreckage || foam;
+		public bool HasOwnFloor => Plating || SpecialFloor; //floor does not depend on a hull tile under the part
 
 		public CompProps_ShipCachePart()
 		{

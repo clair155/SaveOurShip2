@@ -12,25 +12,26 @@ namespace SaveOurShip2
 	{
 		public static ShipGameComp Utility;
 
-        public static bool IsSpace(this Map map)
+		//maps of ships in space, space sites and moon bases, not the space maps of Odyssey
+		public static bool IsSOS2Space(this Map map)
 		{
-			return Utility[map];
+			MapParent mapParent = map?.info?.parent;
+			if (mapParent == null)
+				return false;
+			if (mapParent.IsSpaceMapParent())
+				return true;
+			List<WorldObjectComp> comps = mapParent.AllComps;
+			for (int i = 0; i < comps.Count; i++)
+			{
+				if (comps[i] is MoonPillarSiteComp)
+					return true;
+			}
+			return false;
 		}
 
 		public static bool IsSpaceMapParent(this MapParent mapParent)
 		{
 			return mapParent is WorldObjectOrbitingShip || mapParent is SpaceSite || mapParent is MoonBase;
-		}
-
-        // For performance optimization, normally use IsSpace
-        public static bool IsKnownMap(this Map map)
-        {
-            return Utility.IsKnownMap(map);
-        }
-
-		public static bool IsKnownMapInSpace(this Map map)
-		{
-			return Utility.IsKnownMapInSpace(map);
 		}
 
 		public static Thing GetThingOfDefAt(this Map map, IntVec3 cell, IEnumerable<ThingDef> thingDefs)
@@ -70,24 +71,5 @@ namespace SaveOurShip2
 			}
 
 		}
-		public static float DecompressionResistance(this Pawn pawn)
-		{
-			float resistance = pawn.GetStatValue(ResourceBank.StatDefOf.DecompressionResistance);
-			resistance += pawn.CurrentBed()?.GetStatValue(ResourceBank.StatDefOf.DecompressionResistanceOffset) ?? 0.0f;
-			return Mathf.Clamp(resistance, 0.0f, 1.0f);
-		}
-
-		public static float HypoxiaResistance(this Pawn pawn)
-		{
-			float resistance = pawn.GetStatValue(ResourceBank.StatDefOf.HypoxiaResistance);
-			resistance += pawn.CurrentBed()?.GetStatValue(ResourceBank.StatDefOf.HypoxiaResistanceOffset) ?? 0.0f;
-			return Mathf.Clamp(resistance, 0.0f, 1.0f);
-		}
-
-		public static bool CanSurviveVacuum(this Pawn pawn)
-		{
-			return (pawn.DecompressionResistance() >= 1.0f && pawn.HypoxiaResistance() >= 1.0f) || pawn is VehiclePawn;
-		}
 	}
 }
-

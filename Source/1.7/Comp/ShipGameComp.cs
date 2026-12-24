@@ -6,42 +6,12 @@ namespace SaveOurShip2
 {
 	public class ShipGameComp : GameComponent
 	{
-		private Dictionary<int, bool> spaceMaps = new Dictionary<int, bool>();
 		public HashSet<Thing> shuttleCache = new HashSet<Thing>();
 		public List<ShipMapComp> shipHeatMapCompCache = new List<ShipMapComp>();
 
 		public ShipGameComp(Game game)
 		{
 			AccessExtensions.Utility = this;
-		}
-
-		public bool this[Map map]
-		{
-			get
-			{
-				if (map == null) return false;
-				if (spaceMaps.TryGetValue(map.uniqueID, out var space)) return space;
-
-				var isSpace = map.Biome == ResourceBank.BiomeDefOf.OuterSpaceBiome;
-				spaceMaps.Add(map.uniqueID, isSpace);
-				return isSpace;
-			}
-		}
-
-		public bool IsKnownMap(Map map)
-		{
-			return spaceMaps.ContainsKey(map.uniqueID);
-		}
-
-		// Just a safety measure avoiding potential infinite recursion between bool thiis[Map] and biomre getter used there and having Harmony patch
-		public bool IsKnownMapInSpace(Map map)
-		{
-			return spaceMaps[map.uniqueID];
-		}
-
-		public void RecacheSpaceMaps()
-		{
-			spaceMaps = new Dictionary<int, bool>();
 		}
 
 		private void ModCompatibilityWarning()

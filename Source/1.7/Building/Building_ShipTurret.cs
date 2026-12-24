@@ -40,7 +40,7 @@ namespace SaveOurShip2
 		public CompEquippable GunCompEq => gun.TryGetComp<CompEquippable>();
 		public override LocalTargetInfo CurrentTarget => currentTargetInt;
 		public override Verb AttackVerb => GunCompEq.PrimaryVerb;
-		public override bool IsEverThreat => Faction == Faction.OfPlayer && !Map.IsSpace(); //prevent player pawns auto attacking
+		public override bool IsEverThreat => Faction == Faction.OfPlayer && !Map.IsSOS2Space(); //prevent player pawns auto attacking
 		public bool ConnectedToBridge
 		{
 			get
@@ -144,7 +144,7 @@ namespace SaveOurShip2
 			fuelComp = this.TryGetComp<CompRefuelable>();
 			spinalComp = this.TryGetComp<CompSpinalMount>();
 			torpComp = gun.TryGetComp<CompChangeableProjectile>();
-			if (!Map.IsSpace() && heatComp.Props.groundDefense)
+			if (!Map.IsSOS2Space() && heatComp.Props.groundDefense)
 				GroundDefenseMode = true;
 			else
 				GroundDefenseMode = false;
@@ -164,7 +164,7 @@ namespace SaveOurShip2
 		{
 			Map map = Map;
 			base.Destroy(mode);
-			if (torpComp != null && !ShipInteriorMod2.MoveShipFlag)
+			if (torpComp != null && !ShipInteriorMod2.MovedInBulk(this))
 			{
 				foreach (ThingDef def in torpComp.LoadedShells)
 				{
@@ -1119,12 +1119,6 @@ namespace SaveOurShip2
 		public void SetTarget(LocalTargetInfo target)
 		{
 			shipTarget = target;
-		}
-		//Blast landing: point the gun in a fixed direction. The turret's own TurretTopTick keeps tracking
-		//this target, so the barrel swings to it and holds - no actual firing, heat or power cost.
-		public void SetBlastAim(LocalTargetInfo target)
-		{
-			currentTargetInt = target;
 		}
 		public bool IncomingPtDefTargetsInRange() //PD targets are in range if they are on target map and in PD range
 		{

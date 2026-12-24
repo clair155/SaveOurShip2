@@ -105,13 +105,7 @@ namespace SaveOurShip2
 					{
 						Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(TranslatorFormattedStringExtensions.Translate("SoS.SalvageStablizeConfirm", targetMap.Parent.Label, req), delegate
 						{
-							foreach (CompEngineTrail engine in engines)
-							{
-								float consume = req * engine.refuelComp.Fuel / fuel;
-								if (engine.PodFueled)
-									consume *= 0.5f;
-								engine.refuelComp.ConsumeFuel(Mathf.Min(consume, engine.refuelComp.Fuel));
-							}
+							SpaceShipCache.ConsumeFuel(engines, req);
 							var woComp = targetMap.Parent.GetComponent<TimedForcedExitShip>();
 							woComp.ticksLeftToForceExitAndRemoveMap += 60000;
 							float adj = Rand.Range(0.025f, 0.075f);

@@ -12,6 +12,12 @@
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 		<Nullable>disable</Nullable>
 	</PropertyGroup>
+	<!-- Paths: the game folder is found by itself when this repo sits in the game's Mods folder, otherwise the default Steam folder is used. Override with -p:RimWorldDir=... -->
+	<PropertyGroup>
+		<RimWorldDir Condition="'$(RimWorldDir)'=='' And Exists('..\..\..\..\Assembly-CSharp.dll')">..\..\..\..\</RimWorldDir>
+		<RimWorldDir Condition="'$(RimWorldDir)'==''">C:\Program Files (x86)\Steam\steamapps\common\RimWorld\</RimWorldDir>
+		<WorkshopDir Condition="'$(WorkshopDir)'==''">$(RimWorldDir)..\..\workshop\content\294100\</WorkshopDir>
+	</PropertyGroup>
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
 		<OutputPath>..\..\1.7\Assemblies\</OutputPath>
 		<DebugType>embedded</DebugType>
@@ -34,26 +40,43 @@
 		<Compile Remove="Comp\CompEngineTrailEnergy.cs" />
 		<Compile Remove="Comp\CompGravshipConversion.cs" />
 		<Compile Remove="Alert\AlertMovementBlocked.cs" />
+		<Compile Remove="Alert_MechanitesInHomeArea.cs" />
+		<Compile Remove="CompProps\CompProps_LifeSupport.cs" />
+		<Compile Remove="Comp\CompShipLifeSupport.cs" />
+		<Compile Remove="Jobs\JobGiver_FightMechanitesNearPoint.cs" />
+		<Compile Remove="Jobs\WorkGiver_FightMechanites.cs" />
 	</ItemGroup>
 	<ItemGroup>		
 		<Reference Include="Assembly-CSharp">
-		  <HintPath>..\..\..\..\Assembly-CSharp.dll</HintPath>
+		  <HintPath>$(RimWorldDir)Assembly-CSharp.dll</HintPath>
 		  <Private>False</Private>
 		</Reference>		
+		<Reference Include="PipeSystem">
+		  <HintPath>$(WorkshopDir)2023507013\1.7\Assemblies\PipeSystem.dll</HintPath>
+		  <Private>False</Private>
+		</Reference>
 		<Reference Include="SmashTools">
-		  <HintPath>..\..\..\..\..\..\workshop\content\294100\3522907382\1.7\Assemblies\SmashTools.dll</HintPath>
+		  <HintPath>$(WorkshopDir)3014915404\1.7\Assemblies\SmashTools.dll</HintPath>
 		  <Private>False</Private>
 		</Reference>
 		<Reference Include="UnityStubs">
-		  <HintPath>..\..\..\..\UnityStubs.dll</HintPath>
+		  <HintPath>$(RimWorldDir)UnityStubs.dll</HintPath>
+		  <Private>False</Private>
+		</Reference>
+		<Reference Include="VanillaGravshipExpanded">
+		  <HintPath>$(WorkshopDir)3609835606\1.7\Assemblies\VanillaGravshipExpanded.dll</HintPath>
+		  <Private>False</Private>
+		</Reference>
+		<Reference Include="VEF">
+		  <HintPath>$(WorkshopDir)2023507013\1.7\Assemblies\VEF.dll</HintPath>
 		  <Private>False</Private>
 		</Reference>
 		<Reference Include="Vehicles">
-		  <HintPath>..\..\..\..\..\..\workshop\content\294100\3522907382\1.7\Assemblies\Vehicles.dll</HintPath>
+		  <HintPath>$(WorkshopDir)3014915404\1.7\Assemblies\Vehicles.dll</HintPath>
 		  <Private>False</Private>
 		</Reference>
 		<Reference Include="Waylith">
-		  <HintPath>..\..\..\..\Waylith.dll</HintPath>
+		  <HintPath>$(RimWorldDir)Waylith.dll</HintPath>
 		  <Private>False</Private>
 		</Reference>
 	</ItemGroup>
@@ -66,6 +89,9 @@
 	</ItemGroup>
 	<ItemGroup>
 		<Publicize Include="Assembly-CSharp" IncludeVirtualMembers="false" />
+		<Publicize Include="VanillaGravshipExpanded:VanillaGravshipExpanded.CompMultipleGravEnginesHandler.ActiveGravEngines" />
+		<Publicize Include="VanillaGravshipExpanded:VanillaGravshipExpanded.CompMultipleGravEnginesHandler.overlayDrawer" />
+		<Publicize Include="VanillaGravshipExpanded:VanillaGravshipExpanded.GravEngineTracker.Cached" />
 		<Publicize Include="Vehicles" IncludeVirtualMembers="true" />
 	</ItemGroup>
 </Project>

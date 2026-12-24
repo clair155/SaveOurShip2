@@ -377,7 +377,7 @@ namespace SaveOurShip2
 
 				Scribe.loader.crossRefs.ResolveAllCrossReferences();
 
-				foreach (Thing thing in scen.toLoad)
+				foreach (Thing thing in scen.toLoad.OrderByDescending(t => t.TryGetComp<CompShipCachePart>()?.Props.HasOwnFloor ?? false)) //plating first, hull on bare ground lays its own
 				{
 					try
 					{
@@ -479,8 +479,6 @@ namespace SaveOurShip2
 				}
 
 				CameraJumper.TryJump(spaceMap.Center, spaceMap);
-				spaceMap.weatherManager.curWeather = ResourceBank.WeatherDefOf.OuterSpaceWeather;
-				spaceMap.weatherManager.lastWeather = ResourceBank.WeatherDefOf.OuterSpaceWeather;
 				spaceMap.Parent.SetFaction(Faction.OfPlayer);
 				Find.MapUI.Notify_SwitchedMap();
 				spaceMap.regionAndRoomUpdater.RebuildAllRegionsAndRooms();
@@ -489,13 +487,13 @@ namespace SaveOurShip2
 				try //do post game start?
 				{
 					spaceMap.fogGrid.ClearAllFog();
+					ShipInteriorMod2.StartWithAir(spaceMap);
 				}
 				catch (Exception e)
 				{
 					Log.Warning(e.Message + "\n" + e.StackTrace);
 				}
 
-				AccessExtensions.Utility.RecacheSpaceMaps();
 				foreach (Ideo ideo in Find.IdeoManager.IdeosInViewOrder)
 					ReCacheIdeo(ideo);
 

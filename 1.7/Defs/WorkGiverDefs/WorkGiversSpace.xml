@@ -27,19 +27,6 @@
   </WorkGiverDef>
   
   <WorkGiverDef>
-    <defName>FightMechanites</defName>
-    <label>fight mechanites</label>
-    <giverClass>SaveOurShip2.WorkGiver_FightMechanites</giverClass>
-    <workType>Firefighter</workType>
-    <emergency>true</emergency>
-    <verb>scraping</verb>
-    <gerund>scraping</gerund>
-    <canBeDoneWhileDrafted>true</canBeDoneWhileDrafted>
-    <autoTakeablePriorityDrafted>20</autoTakeablePriorityDrafted>
-    <forceFleck>FeedbackExtinguish</forceFleck>
-  </WorkGiverDef>
-
-  <WorkGiverDef>
     <defName>DoArchotechSacrifice</defName>
     <label>sacrifice prisoners</label>
     <giverClass>SaveOurShip2.WorkGiver_Warden_SacrificeToArchotech</giverClass>

@@ -90,7 +90,7 @@ namespace SaveOurShip2
 		public static bool ShouldAdjustDistanceForLaunchable(CompLaunchable launchable)
 		{
 			Map sourceMap = launchable?.parent?.Map;
-			return sourceMap?.IsSpace() ?? false;
+			return sourceMap?.IsSOS2Space() ?? false;
 		}
 
 		public static bool ShouldAdjustDistanceForTarget(PlanetTile targetTile)
@@ -100,12 +100,12 @@ namespace SaveOurShip2
 				MapParent mapParent = Find.WorldObjects.MapParentAt(targetTile);
 				if (mapParent != null)
 				{
-					bool result = mapParent?.Map?.IsSpace() ?? false;
-					// For heterogenous space objects, it is more reliable to check Map.IsSpace() if map is present
+					bool result = mapParent?.Map?.IsSOS2Space() ?? false;
+					// For heterogenous space objects, it is more reliable to check Map.IsSOS2Space() if map is present
 					// In case maybe some mod add more, etc
 					if (mapParent.Map != null)
 					{
-						return mapParent.Map.IsSpace();
+						return mapParent.Map.IsSOS2Space();
 					}
 					else
 					{

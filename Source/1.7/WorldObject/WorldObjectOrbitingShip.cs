@@ -49,21 +49,61 @@ namespace SaveOurShip2
 				return drawPos;
 			}
 		}
+		public override Vector3 WorldCameraPosition => DrawPos;
+		//distance from the ship to the camera that draws the planet behind its map, the planet gets smaller on the way up
+		public float CameraHeight
+		{
+			get
+			{
+				bool hovering = mapComp?.Hovering ?? false;
+				if (mapComp?.ShipMapState != ShipMapState.inTransit)
+					return hovering ? 100f : 1000f;
+				float climbed = Mathf.InverseLerp(0f, Vector3.Distance(groundPos, hovering ? hoverPos : spacePos), Vector3.Distance(groundPos, drawPos));
+				return hovering ? 50f + 50f * climbed : 100f + 900f * climbed;
+			}
+		}
 		public Vector3 drawPos;
+		public Vector3 loadedDrawPos = Vector3.zero;
 		public Vector3 originDrawPos = Vector3.zero;
 		public Vector3 targetDrawPos = Vector3.zero;
-		public Vector3 NominalPos => Vector3.SlerpUnclamped(WorldObjectMath.vecEquator * 150, WorldObjectMath.vecEquator * -150, 3);
-		public void SetNominalPos()
-		{
-			radius = 150;
-		}
+		public Vector3 groundPos = Vector3.zero;
+		public Vector3 hoverPos = Vector3.zero;
+		public Vector3 spacePos = Vector3.zero;
+
 		//used in orbit
 		public static Vector3 vecPolar = new Vector3(0, 1, 0);
-		public OrbitalMovementDirection orbitalMove = new OrbitalMovementDirection();
-		public bool preventMove = false;
-		private float radius = 150; //altitude ~95-150
-		private float phi = 0; //up/down on radius //td change to N/S orbital
+		public static readonly Vector2 North = new Vector2(0, 1);
+		public static readonly Vector2 South = new Vector2(0, -1);
+		public static readonly Vector2 West = new Vector2(1, 0);
+		public static readonly Vector2 East = new Vector2(-1, 0);
+		public Vector2 direction = Vector2.zero; //E/W, N/S
+		public bool movingDrawPos = false; //moving in orbit or in transit
+		public int outputLevel = 1; //engine output when moving, 0 to 2, each level is 10 times faster
+		private float radius = ShipInteriorMod2.spaceRadius; //altitude ~100-150
+		private float phi = 0; //N/S orbital
 		private float theta = -3; //E/W orbital on radius
+		public int OutputLevel => outputLevel;
+		public void NextOutputLevel()
+		{
+			outputLevel = outputLevel >= 2 ? 0 : outputLevel + 1;
+		}
+		public bool InSlowDown => mapComp?.MoveToMap != null && Vector3.Distance(targetDrawPos, drawPos) <= 3f; //close to landing
+		public void SetNominalPos(bool hover)
+		{
+			Radius = hover ? ShipInteriorMod2.hoverRadius : ShipInteriorMod2.spaceRadius;
+		}
+		public void StartMoving(Vector2 dir)
+		{
+			direction = dir;
+			mapComp.EnginesOn = true;
+			movingDrawPos = true;
+		}
+		public void StopMoving()
+		{
+			direction = Vector2.zero;
+			mapComp.MapFullStop();
+			movingDrawPos = false;
+		}
 		public float Radius
 		{
 			get { return radius; }
@@ -95,9 +135,20 @@ namespace SaveOurShip2
 		{
 			drawPos = WorldObjectMath.GetPos(phi, theta, radius);
 		}
+		//get ground and orbit pos on the orbit angles, or right below and above pos, ship is at pos
+		public void GetGroundSpacePos(Vector3 pos, bool atPos = false)
+		{
+			if (atPos)
+				WorldObjectMath.GetSphericalFromCartesian(pos, out phi, out theta, out _);
+			groundPos = WorldObjectMath.GetPos(phi, theta, ShipInteriorMod2.groundRadius);
+			hoverPos = WorldObjectMath.GetPos(phi, theta, ShipInteriorMod2.hoverRadius);
+			spacePos = WorldObjectMath.GetPos(phi, theta, ShipInteriorMod2.spaceRadius);
+			radius = ShipInteriorMod2.spaceRadius;
+			drawPos = pos;
+		}
 		public override void SpawnSetup()
 		{
-			if (drawPos == Vector3.zero)
+			if (drawPos == Vector3.zero || !movingDrawPos) //keep pos of a loaded ship in transit
 				OrbitSet();
 
 			base.SpawnSetup();
@@ -106,31 +157,30 @@ namespace SaveOurShip2
 		protected override void Tick()
 		{
 			base.Tick();
-			//move ship to next pos if player owned, on raretick, if nominal, not durring shuttle use
-			if (orbitalMove.IsStopped())
+			//in transit the ship is moved by its ShipMapComp
+			if (!movingDrawPos || mapComp == null || mapComp.ShipMapState == ShipMapState.inTransit)
 				return;
 
-			const float orbitingAnlularSpeed = 0.0003f;
-
-			Theta = Theta + orbitingAnlularSpeed * orbitalMove.Theta;
+			float speed = ShipInteriorMod2.ShipMoveSpeed(mapComp, outputLevel);
+			theta += speed * direction.x;
 			// In case theta ahieved very large/small values before limit fix,
 			// adjust it by 2*PI rather than clamp in other not to lose value.
-			if (Theta > Mathf.PI * 2)
+			if (theta > Mathf.PI * 2)
 			{
-				Theta -= Mathf.PI * 2;
+				theta -= Mathf.PI * 2;
 			}
-			if (Theta < -Mathf.PI * 2)
+			if (theta < -Mathf.PI * 2)
 			{
-				Theta += Mathf.PI * 2;
+				theta += Mathf.PI * 2;
 			}
-			Phi = Phi + orbitingAnlularSpeed * orbitalMove.Phi;
-			Phi = Mathf.Clamp(Phi, -Mathf.PI / 4f, Mathf.PI / 4f);
+			phi = Mathf.Clamp(phi + speed * direction.y, -Mathf.PI / 2f, Mathf.PI / 2f);
+			OrbitSet();
 
 			if (Find.TickManager.TicksGame % 60 == 0)
 			{
-				if (mapComp.ShipMapState != ShipMapState.nominal)
+				if (mapComp.ShipMapState != ShipMapState.nominal || !mapComp.EnginesOn || !mapComp.AnyShipCanMove())
 				{
-					orbitalMove.Stop();
+					StopMoving();
 					return;
 				}
 				foreach (TravellingTransporters obj in Find.WorldObjects.TravellingTransporters)
@@ -138,7 +188,7 @@ namespace SaveOurShip2
 					int initialTile = obj.initialTile;
 					if (initialTile == Tile || obj.destinationTile == Tile)
 					{
-						orbitalMove.Stop();
+						StopMoving();
 						return;
 					}
 				}
@@ -150,16 +200,19 @@ namespace SaveOurShip2
 			base.ExposeData();
 			WorldObjectMath.SerializeTheta(ref theta, false);
 			Scribe_Values.Look<float>(ref phi, "phi", 0, false);
-			Scribe_Values.Look<float>(ref radius, "radius", 150f, false);
-			// Save game comaptibility for orbital move
-			// Old saves: only orbitalMove field mening theta angle movement
-			// New saves: orbitalMove field mening theta angle, also orbitalMovePhi
-			Scribe_Values.Look<int>(ref orbitalMove.Theta, "orbitalMove", 0, true);
-			Scribe_Values.Look<int>(ref orbitalMove.Phi, "orbitalMovePhi", 0, true);
+			Scribe_Values.Look<float>(ref radius, "radius", ShipInteriorMod2.spaceRadius, false);
+			Scribe_Values.Look<int>(ref outputLevel, "outputLevel", 1, false);
+			Scribe_Values.Look<bool>(ref movingDrawPos, "movingDrawPos", false, false);
+			Scribe_Values.Look<Vector2>(ref direction, "direction", Vector2.zero, false);
 			Scribe_Values.Look<string>(ref nameInt, "nameInt", null, false);
 			Scribe_Values.Look<Vector3>(ref drawPos, "drawPos", Vector3.zero, false);
+			if (Scribe.mode == LoadSaveMode.LoadingVars)
+				loadedDrawPos = drawPos;
 			Scribe_Values.Look<Vector3>(ref originDrawPos, "originDrawPos", Vector3.zero, false);
 			Scribe_Values.Look<Vector3>(ref targetDrawPos, "targetDrawPos", Vector3.zero, false);
+			Scribe_Values.Look<Vector3>(ref groundPos, "groundPos", Vector3.zero, false);
+			Scribe_Values.Look<Vector3>(ref hoverPos, "hoverPos", Vector3.zero, false);
+			Scribe_Values.Look<Vector3>(ref spacePos, "spacePos", Vector3.zero, false);
 		}
 
 		public override void Print(LayerSubMesh subMesh)
@@ -258,107 +311,13 @@ namespace SaveOurShip2
 						disabled = ShipInteriorMod2.FindFirstShipInTransit() != null,
 						disabledReason = "SoS.CantAbandonHomeReason".Translate()
 					};
-					if (!preventMove && mapComp.ShipMapState == ShipMapState.nominal && mapComp.ShipMapState != ShipMapState.burnUpSet)
-					{
-						Command_Action burnNorth = new Command_Action
-						{
-							action = delegate ()
-							{
-								orbitalMove = OrbitalMovementDirection.North;
-							},
-							defaultLabel = TranslatorFormattedStringExtensions.Translate("SoS.MoveNorth"),
-							defaultDesc = TranslatorFormattedStringExtensions.Translate("SoS.MoveNorthDesc"),
-							icon = ContentFinder<Texture2D>.Get("UI/Ship_Icon_North", true)
-						};
-						Command_Action burnWest = new Command_Action
-						{
-							action = delegate ()
-							{
-								orbitalMove = OrbitalMovementDirection.West;
-							},
-							defaultLabel = TranslatorFormattedStringExtensions.Translate("SoS.MoveWest"),
-							defaultDesc = TranslatorFormattedStringExtensions.Translate("SoS.MoveWestDesc"),
-							hotKey = KeyBindingDefOf.Misc2,
-							icon = ContentFinder<Texture2D>.Get("UI/Ship_Icon_On_slow", true)
-						};
-						Command_Action burnStop = new Command_Action
-						{
-							action = delegate ()
-							{
-								orbitalMove = new OrbitalMovementDirection();
-							},
-							defaultLabel = TranslatorFormattedStringExtensions.Translate("SoS.MoveStop"),
-							defaultDesc = TranslatorFormattedStringExtensions.Translate("SoS.MoveStopDesc"),
-							hotKey = KeyBindingDefOf.Misc1,
-							icon = ContentFinder<Texture2D>.Get("UI/Ship_Icon_Stop", true)
-						};
-						Command_Action burnEast = new Command_Action
-						{
-							action = delegate ()
-							{
-								orbitalMove = OrbitalMovementDirection.East;
-							},
-							defaultLabel = TranslatorFormattedStringExtensions.Translate("SoS.MoveEast"),
-							defaultDesc = TranslatorFormattedStringExtensions.Translate("SoS.MoveEastDesc"),
-							hotKey = KeyBindingDefOf.Misc3,
-							icon = ContentFinder<Texture2D>.Get("UI/Ship_Icon_On_slow_rev", true)
-						};
-						Command_Action burnSouth = new Command_Action
-						{
-							action = delegate ()
-							{
-								orbitalMove = OrbitalMovementDirection.South;
-							},
-							defaultLabel = TranslatorFormattedStringExtensions.Translate("SoS.MoveSouth"),
-							defaultDesc = TranslatorFormattedStringExtensions.Translate("SoS.MoveSouthDesc"),
-							icon = ContentFinder<Texture2D>.Get("UI/Ship_Icon_South", true)
-						};
-						if (preventMove)
-						{
-							burnWest.disabled = true;
-							burnStop.disabled = true;
-							burnEast.disabled = true;
-							burnNorth.disabled = true;
-							burnSouth.disabled = true;
-						}
-						else if (orbitalMove.IsStopped())
-						{
-							burnStop.disabled = true;
-						}
-						else
-						{
-							// Disable currently active movemnt command
-							if (orbitalMove == OrbitalMovementDirection.West)
-							{
-								burnWest.disabled = true;
-							}
-							if (orbitalMove == OrbitalMovementDirection.East)
-							{
-								burnEast.disabled = true;
-							}
-							if (orbitalMove == OrbitalMovementDirection.North)
-							{
-								burnNorth.disabled = true;
-							}
-							if (orbitalMove == OrbitalMovementDirection.South)
-							{
-								burnSouth.disabled = true;
-							}
-						}
-						yield return burnNorth;
-						yield return burnWest;
-						yield return burnStop;
-						yield return burnEast;
-						yield return burnSouth;
-
-					}
 					if (Prefs.DevMode)
 					{
 						yield return new Command_Action
 						{
 							action = delegate ()
 							{
-								orbitalMove.Stop();
+								StopMoving();
 								Vector3 tileCenterPos = this.Map.Tile.Layer.Origin + Find.WorldGrid.GetTileCenter(this.Map.Tile);
 								WorldObjectMath.GetSphericalFromCartesian(tileCenterPos, out phi, out theta, out radius);
 								radius = WorldObjectMath.defaultRadius;
@@ -485,7 +444,7 @@ namespace SaveOurShip2
 			if (Prefs.DevMode)
 			{
 				stringBuilder.AppendLine(TranslatorFormattedStringExtensions.Translate("SoS.Dev.OrbitingShipInfo", mapComp.ShipMapState.ToString(),
-					mapComp.Altitude, radius, theta.ToString("F2"), phi.ToString("F2"), DrawPos.ToString(), originDrawPos.ToString(), targetDrawPos.ToString()));
+					drawPos.magnitude.ToString("F1"), radius, theta.ToString("F2"), phi.ToString("F2"), DrawPos.ToString(), originDrawPos.ToString(), targetDrawPos.ToString()));
 			}
 			return stringBuilder.ToString().TrimEndNewlines();
 		}
@@ -505,7 +464,7 @@ namespace SaveOurShip2
 		{
 			get
 			{
-				return DefDatabase<MapGeneratorDef>.GetNamed("EmptySpaceMap");
+				return def.mapGenerator ?? DefDatabase<MapGeneratorDef>.GetNamed("EmptySpaceMap");
 			}
 		}
 
@@ -581,47 +540,5 @@ namespace SaveOurShip2
 			alsoRemoveWorldObject = false;
 			return false;
 		}
-
-		// TODO: these coordinates are set properly for ship launch when there is no ship map yet.
-		// But code setting coordinates for landing ship needs rework and these coordinates applied too.
-		// Currently, ahip landing will show that planet pole is approaching behind the map, rather than actual location.
-		public void UpdateTransitionCoordinates(Map landMap, Map targetMap)
-		{
-			originDrawPos = landMap.Tile.Layer.Origin + Find.WorldGrid.GetTileCenter(landMap.Tile);
-            targetDrawPos = targetMap.Tile.Layer.Origin + Find.WorldGrid.GetTileCenter(targetMap.Tile);
-			drawPos = originDrawPos;
-            Log.Message("Updated transition coordinates, origin: " + originDrawPos);
-            Log.Message("Updated transition coordinates, target: " + targetDrawPos);
-        }
-    }
-
-	public class OrbitalMovementDirection
-	{
-		// Compared to traditional spherical coordinates, these are exchanged
-		// 0 is stop, -1 is move backwards, 1 is move forward
-		public int Phi;
-		public int Theta;
-		public static readonly OrbitalMovementDirection West = new OrbitalMovementDirection(0, 1);
-		public static readonly OrbitalMovementDirection East = new OrbitalMovementDirection(0, -1);
-		public static readonly OrbitalMovementDirection North = new OrbitalMovementDirection(1, 0);
-		public static readonly OrbitalMovementDirection South = new OrbitalMovementDirection(-1, 0);
-		public OrbitalMovementDirection()
-		{
-		}
-		public OrbitalMovementDirection(int phi, int theta)
-		{
-			Phi = phi;
-			Theta = theta;
-		}
-		public void Stop()
-		{
-			Phi = 0;
-			Theta = 0;
-		}
-		public bool IsStopped()
-		{
-			return Phi == 0 && Theta == 0;
-		}
 	}
 }
-

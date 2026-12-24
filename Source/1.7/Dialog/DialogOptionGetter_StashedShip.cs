@@ -187,7 +187,7 @@ namespace SaveOurShip2
 		}
 		private static bool AreAllOptionsUnvailable(out DiaOption unavailableOption)
 		{
-			if (map.IsSpace())
+			if (map.IsSOS2Space())
 			{
 				DiaOption optionNotInSpace = new DiaOption(dummyOptionName);
 				optionNotInSpace.Disable("SoS.StashedShip.NotInSpace".Translate());

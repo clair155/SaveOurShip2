@@ -11,6 +11,7 @@ using Vehicles;
 using Vehicles.World;
 using SaveOurShip2.Vehicles;
 using Verse.AI;
+using PipeSystem;
 
 namespace SaveOurShip2
 {
@@ -74,21 +75,6 @@ namespace SaveOurShip2
 			}
 		}
 
-		public bool HasGravEngine
-        {
-			get
-            {
-				foreach(SpaceShipCache ship in ShipsOnMap.Values)
-                {
-					if (ship.HasGravEngine)
-                    {
-						return true;
-                    }
-                }
-				return false;
-            }
-        }
-
 		public ShipMapComp(Map map) : base(map)
 		{
 			grid = new int[map.cellIndices.NumGridCells];
@@ -111,10 +97,6 @@ namespace SaveOurShip2
 		public override void MapComponentUpdate()
 		{
 			base.MapComponentUpdate();
-			if (map.IsSpace() && Find.TickManager.TicksGame % 300 == 0)
-			{
-				roomOdysseyVents.Clear();
-			}
 			if ((!heatGridDirty && !breathableZoneDirty) || (Find.TickManager.TicksGame % 60 != 0 && loaded))
 			{
 				return;
@@ -147,31 +129,8 @@ namespace SaveOurShip2
 			}
 			cachedNets = list;
 
-			if (map.IsSpace())
-			{
-				breathableZone = map.areaManager.AllAreas.FirstOrDefault(area => area.Label ==
-					TranslatorFormattedStringExtensions.Translate("SoS.Breathable")) as Area_Allowed;
-				if (breathableZone == null)
-				{
-					Log.Message("[SoS2] Creating breathable zone");
-					map.areaManager.TryMakeNewAllowed(out breathableZone);
-					breathableZone.labelInt = TranslatorFormattedStringExtensions.Translate("SoS.Breathable");
-				}
-				else
-					breathableZone.innerGrid.Clear();
-				foreach (SpaceShipCache ship in shipsOnMap.Values)
-				{
-					if (ship.IsWreck)
-					{
-						continue;
-					}
-					foreach (IntVec3 vec in ship.Area)
-					{
-						if (VecHasLS(vec) && !ShipInteriorMod2.ExposedToOutside(vec.GetRoom(map)))
-							breathableZone.innerGrid.Set(vec, true);
-					}
-				}
-			}
+			if (map.IsSOS2Space())
+				RebuildBreathableZone();
 
 			base.map.mapDrawer.WholeMapChanged(MapMeshFlagDefOf.Buildings);
 			base.map.mapDrawer.WholeMapChanged(MapMeshFlagDefOf.Things);
@@ -182,6 +141,45 @@ namespace SaveOurShip2
 			{
 				ClearRoofCache();
 			}
+		}
+		//crew of other factions only opens outer doors if outside or with EVA when player is present
+		public bool CanLeaveShip(Pawn pawn)
+		{
+			if (!UnityData.IsInMainThread) //path search
+				return !pawnsKeptInside.Contains(pawn);
+			return ShipInteriorMod2.ExposedToOutside(pawn.GetRoom())
+				|| (!pawn.HarmedByVacuum && (ShipMapState != ShipMapState.inCombat || map.mapPawns.AllPawnsSpawned.Any(p => p.Faction == Faction.OfPlayer)));
+		}
+		private HashSet<Pawn> pawnsKeptInside = new HashSet<Pawn>(); //read by other threads, so it is only replaced and never changed
+		private void RebuildBreathableZone()
+		{
+			breathableZone = map.areaManager.AllAreas.FirstOrDefault(area => area.Label ==
+				TranslatorFormattedStringExtensions.Translate("SoS.Breathable")) as Area_Allowed;
+			if (breathableZone == null)
+			{
+				Log.Message("[SoS2] Creating breathable zone");
+				if (!map.areaManager.TryMakeNewAllowed(out breathableZone)) //the map has as many areas as the game allows
+					return;
+				breathableZone.labelInt = TranslatorFormattedStringExtensions.Translate("SoS.Breathable");
+			}
+			HashSet<IntVec3> breathable = new HashSet<IntVec3>();
+			foreach (SpaceShipCache ship in shipsOnMap.Values)
+			{
+				if (ship.IsWreck)
+				{
+					continue;
+				}
+				foreach (IntVec3 vec in ship.Area)
+				{
+					if (VecHasLS(vec) && !ShipInteriorMod2.ExposedToOutside(vec.GetRoom(map)))
+						breathable.Add(vec);
+				}
+			}
+			//only what changed and not in the grid itself, or regions and paths keep the old area
+			foreach (IntVec3 vec in breathableZone.ActiveCells.Where(c => !breathable.Contains(c)).ToList())
+				breathableZone[vec] = false;
+			foreach (IntVec3 vec in breathable)
+				breathableZone[vec] = true;
 		}
 		public void ClearRoofCache()
 		{
@@ -320,15 +318,15 @@ namespace SaveOurShip2
 			Scribe_References.Look<Map>(ref GraveOrigin, "GraveOrigin");
 
 			Scribe_Values.Look<IntVec3>(ref MoveToVec, "MoveToVec");
+			if (Scribe.mode == LoadSaveMode.Saving && !Find.Maps.Contains(MoveToMap)) //was closed
+				MoveToMap = null;
 			Scribe_References.Look<Map>(ref MoveToMap, "MoveToMap");
 			Scribe_Values.Look<int>(ref MoveToTile, "MoveToTile");
-			Scribe_Values.Look<bool>(ref BlastLandingPending, "BlastLandingPending");
-			Scribe_Collections.Look(ref blastTargetSalvoTicks, "blastTargetSalvoTicks", LookMode.Value);
-			if (blastTargetSalvoTicks == null)
-				blastTargetSalvoTicks = new List<int>();
-			Scribe_References.Look<Map>(ref PrevMap, "PrevMap");
 			Scribe_Values.Look<int>(ref PrevTile, "PrevTile");
 			Scribe_Values.Look<bool>(ref Takeoff, "Takeoff");
+			Scribe_Values.Look<bool>(ref Hovering, "Hovering", false);
+			Scribe_Values.Look<bool>(ref Approaching, "Approaching", false);
+			Scribe_Values.Look<bool>(ref Crashing, "Crashing", false);
 			Scribe_Deep.Look<MapDodgeAbility>(ref dodgeAbility, "dodgeAbility");
 			if (dodgeAbility == null && Scribe.mode == LoadSaveMode.PostLoadInit)
 			{
@@ -338,7 +336,6 @@ namespace SaveOurShip2
 
 			Scribe_Values.Look<ShipMapState>(ref ShipMapState, "ShipMapState", 0);
 			Scribe_Values.Look<bool>(ref EnginesOn, "ToggleEngines", false);
-			Scribe_Values.Look<float>(ref Altitude, "Altitude", 1000);
 			Scribe_Values.Look<int>(ref Heading, "Heading");
 			Scribe_Values.Look<int>(ref BurnTimer, "BurnTimer");
 			Scribe_Values.Look<int>(ref LastAttackTick, "LastShipBattleTick", 0);
@@ -504,13 +501,13 @@ namespace SaveOurShip2
 		public IntVec3 MoveToVec; //vec to move to after altitude reached
 		public Map MoveToMap; //ship move after altitude reached
 		public int MoveToTile; //if ground target map is closed, find new valid LZ near this
-		public bool BlastLandingPending; //blast landing confirmed - bombard the LZ when the ship sets down
-		public List<int> blastTargetSalvoTicks = new List<int>(); //game ticks at which delayed target salvos land
-		public Map PrevMap; //on takeoff, fallback to MoveToMap
 		public int PrevTile; //on takeoff, fallback to MoveToTile
 		public bool Takeoff; //started from planet
-		public float Altitude = ShipInteriorMod2.altitudeNominal;
 		public int Heading; //in combat: +closer, -apart, OOC: +up, 0down, -forcedown
+		public SpaceShipCache Ship; //ship that is launching to this map, set until the takeoff cutscene is over, the game can not be saved in that time
+		public bool Hovering = false; //low orbit
+		public bool Approaching = false; //on the way to MoveToMap
+		public bool Crashing = false; //no working engine in transit, falling to the ground
 		public bool IsGraveOriginInCombat
 		{
 			get
@@ -572,21 +569,17 @@ namespace SaveOurShip2
 		public List<CompBuildingConsciousness> Consciousness = new List<CompBuildingConsciousness>();
 		public List<CompShipBay> Bays = new List<CompShipBay>(); //landing checks
 		public HashSet<IntVec3> MapExtenderCells = new HashSet<IntVec3>(); //extender EVA checks
-		public Dictionary<Room, bool> roomOdysseyVents = new Dictionary<Room, bool>();
 		public List<CompEngineTrail> MaxSalvageWeightOnMap(out int maxMass, out float fuel) //for moving/stabilizing wrecks
 		{
 			List<CompEngineTrail> engines = new List<CompEngineTrail>();
 			maxMass = 0;
 			fuel = 0;
+			List<PipeNet> pipeNets = new List<PipeNet>();
 			foreach (SpaceShipCache ship in ShipsOnMap.Values)
 			{
-				foreach (CompEngineTrail engine in ship.Engines.Where(e => e.FuelUse > 0))
-				{
-					fuel += engine.refuelComp.Fuel;
-					if (engine.PodFueled)
-						fuel += engine.refuelComp.Fuel;
-					engines.Add(engine);
-				}
+				List<CompEngineTrail> shipEngines = ship.Engines.Where(e => e.Props.fuelUse > 0).ToList();
+				fuel += SpaceShipCache.FuelStored(shipEngines, pipeNets);
+				engines.AddRange(shipEngines);
 				foreach (CompShipBay bay in ship.Bays.Where(t => t is CompShipBaySalvage))
 				{
 					maxMass += ((CompShipBaySalvage)bay).SalvageWeight;
@@ -601,6 +594,8 @@ namespace SaveOurShip2
 		{
 			base.FinalizeInit();
 			RecacheFromRoots();
+			if (ShipMapState == ShipMapState.inTransit && mapParent != null && mapParent.spacePos == Vector3.zero)
+				ResumeOldTransit();
 		}
 		private Dictionary<IntVec3, Tuple<int, int>> shipCells; //cells occupied by shipParts, (index, path), if path is -1 = wreck
 		public Dictionary<IntVec3, Tuple<int, int>> MapShipCells //td add bool if floor
@@ -629,6 +624,55 @@ namespace SaveOurShip2
 
         public IThingHolder ParentHolder => map;
 
+		//fly to mapParent.targetDrawPos
+		public void StartTransit()
+		{
+			ShipMapState = ShipMapState.inTransit;
+			mapParent.StopMoving();
+			EnginesOn = true;
+			mapParent.movingDrawPos = true;
+		}
+		//saves from SOS2 without gravships have an altitude and no positions to fly to
+		private void ResumeOldTransit()
+		{
+			mapParent.GetGroundSpacePos(mapParent.loadedDrawPos, true);
+			Approaching = !Takeoff || MoveToMap != null;
+			if (Approaching)
+				mapParent.targetDrawPos = MoveToMap?.Parent.DrawPos ?? mapParent.groundPos;
+			else
+				mapParent.targetDrawPos = mapParent.spacePos;
+			BurnTimer = Find.TickManager.TicksGame;
+			StartTransit();
+		}
+		public void CrashToGround()
+		{
+			if (Crashing || ShipMapState != ShipMapState.inTransit)
+				return;
+			MapFullStop();
+			Crashing = true;
+			mapParent.outputLevel = 2;
+			mapParent.GetGroundSpacePos(mapParent.drawPos, true);
+			mapParent.targetDrawPos = mapParent.groundPos;
+		}
+		//engines work again, go on with the landing or go back to orbit
+		public void StopCrashing()
+		{
+			if (!Crashing)
+				return;
+			Crashing = false;
+			EnginesOn = true;
+			mapParent.outputLevel = 1;
+			mapParent.GetGroundSpacePos(mapParent.drawPos, true);
+			if (Approaching && MoveToMap != null)
+				mapParent.targetDrawPos = MoveToMap.Parent.DrawPos;
+			else
+			{
+				MoveToMap = null; //another ship of this map can have landed there
+				mapParent.targetDrawPos = Hovering ? mapParent.hoverPos : mapParent.spacePos;
+			}
+		}
+		public bool LeavingOrbit => ShipMapState == ShipMapState.inTransit && (Approaching || Crashing);
+		public bool FlyingToOrbit => mapParent.targetDrawPos == (Hovering ? mapParent.hoverPos : mapParent.spacePos);
         public void ResetCache()
 		{
 			foreach (IntVec3 vec in MapShipCells.Keys.ToList())
@@ -669,6 +713,8 @@ namespace SaveOurShip2
 				if (cachePart != null)
 				{
 					cachePart.cellsUnder = cachePart.parent.OccupiedRect().ToHashSet();
+					if (!b.def.building.shipPart || cachePart.OffShip) //docking tubes would make one ship of two
+						continue;
 					foreach (IntVec3 vec in cachePart.cellsUnder) //init cells if not already in ShipCells
 					{
 						if (!MapShipCells.ContainsKey(vec))
@@ -697,7 +743,7 @@ namespace SaveOurShip2
 			List<IntVec3> invalidCells = new List<IntVec3>(); //might happen with wrecks - temp solution
 			foreach (IntVec3 vec in MapShipCells.Keys.ToList()) //ship wrecks from leftovers
 			{
-				if (MapShipCells[vec].Item1 == -1)
+				if (!ShipsOnMap.ContainsKey(MapShipCells[vec].Item1)) //-1 or the index of a wreck from the last time
 				{
 					Thing t = vec.GetThingList(map).FirstOrDefault(b => b.TryGetComp<CompShipCachePart>() != null);
 					if (t == null)
@@ -721,7 +767,7 @@ namespace SaveOurShip2
 		}
 		public void CheckForPlayerOrbitFailure()
 		{
-			if (map.IsSpace() && MapRootListAll.NullOrEmpty() && IsPlayerShipMap && ShipMapState != ShipMapState.inTransit && !ShipInteriorMod2.MoveShipFlag) //last bridge on player map - deorbit warn
+			if (map.IsSOS2Space() && MapRootListAll.NullOrEmpty() && IsPlayerShipMap && ShipMapState != ShipMapState.inTransit && !ShipInteriorMod2.MoveShipFlag && !GravshipUtility.generatingGravship) //last bridge on player map - deorbit warn
 			{
 				var countdownComp = map.Parent.GetComponent<TimedForcedExitShip>();
 				if (countdownComp != null && !countdownComp.ForceExitAndRemoveMapCountdownActive)
@@ -801,6 +847,12 @@ namespace SaveOurShip2
 				ShipsOnMap.Remove(i);
 			}
 			AttachAll(mergeTo, mergeToIndex);
+			//a part can lie partly on the ship, then the new cells or the other ship do not have to be next to mergeTo
+			foreach (IntVec3 vec in cellsToMerge)
+			{
+				if (MapShipCells[vec].Item1 == mergeToIndex)
+					AttachAll(vec, mergeToIndex);
+			}
 		}
 		public void AttachAll(IntVec3 mergeTo, int mergeToIndex) //merge and build corePath if ship
 		{
@@ -809,6 +861,9 @@ namespace SaveOurShip2
 			HashSet<IntVec3> cellsTodo = new HashSet<IntVec3>();
 			HashSet<IntVec3> cellsDone = new HashSet<IntVec3>();
 			cellsTodo.AddRange(GenAdj.CellsAdjacentCardinal(mergeTo, Rot4.North, new IntVec2(1, 1)).Where(v => MapShipCells.ContainsKey(v) && MapShipCells[v]?.Item1 != mergeToIndex));
+			if (!cellsTodo.Any())
+				return;
+			ship.rebuildingCache = true;
 
 			//find cells cardinal that are in shiparea index and dont have same index, assign mergeTo corePath/index
 			while (cellsTodo.Any())
@@ -835,6 +890,10 @@ namespace SaveOurShip2
 					path++;
 				//Log.Message("parts at i: "+ current.Count + "/" + i);
 			}
+			ship.rebuildingCache = false;
+			ship.RelinkFacilities();
+			if (path == -1 && !ship.IsWreck) //a ship was attached to a bigger wreck
+				ship.RebuildCorePath();
 			Log.Message("SOS2: ".Colorize(Color.cyan) + map + " Ship ".Colorize(Color.green) + mergeToIndex + " Attached cells: " + cellsDone.Count);
 		}
 		public void RemoveShipFromCache(int index)
@@ -875,43 +934,8 @@ namespace SaveOurShip2
 		public bool VecHasLS(IntVec3 vec)
 		{
 			int shipIndex = ShipIndexOnVec(vec);
-			if ((shipIndex > 0 && ShipsOnMap[shipIndex].LifeSupports.Any(s => s.active)) || MapExtenderCells.Contains(vec))
+			if ((shipIndex > 0 && vec.GetVacuum(map) < 0.5f) || MapExtenderCells.Contains(vec))
 				return true;
-			Room room = vec.GetRoom(map);
-			if (room != null && ModsConfig.OdysseyActive)
-			{
-				if (!roomOdysseyVents.ContainsKey(room))
-				{
-					bool conatinsPump = room.ContainedAndAdjacentThings.Any(t => t.def.defName == "OxygenPump");
-					roomOdysseyVents.Add(room, conatinsPump);
-				}
-				if (roomOdysseyVents[room])
-				{
-					return true;
-				}
-			}
-			else
-			{
-				return false;
-			}
-			//LS if roofed room with thick rock roof and facing in vent that is attached to LS
-			if (vec.Roofed(map) && vec.GetRoof(map) == RoofDefOf.RoofRockThick)
-			{
-				if (!ShipInteriorMod2.ExposedToOutside(room))
-					return false;
-				foreach (IntVec3 v in room.BorderCells)
-				{
-					foreach (Thing t in v.GetThingList(map))
-					{
-						if (t is Building_ShipVent b)
-						{
-							shipIndex = ShipIndexOnVec(b.Position);
-							if (shipIndex > 0 && ShipsOnMap[shipIndex].LifeSupports.Any(s => s.active) && room.ContainsCell(b.ventTo))
-								return true;
-						}
-					}
-				}
-			}
 			return false;
 		}
 		public bool CanClaimNow(Faction faction, bool countDormantPawnsAsHostile = false, bool canBeFogged = false)
@@ -1096,7 +1120,7 @@ namespace SaveOurShip2
 			bool shieldsActive = true;
 			bool isDerelict = false;
 			float CR = 0;
-			float radius = 150f;
+			float radius = ShipInteriorMod2.spaceRadius;
 			float theta = ((WorldObjectOrbitingShip)ShipCombatOriginMap.Parent).Theta;
 			float phi = ((WorldObjectOrbitingShip)ShipCombatOriginMap.Parent).Phi;
 			float thetaOffsetScale = 1;
@@ -1454,6 +1478,16 @@ namespace SaveOurShip2
 		public override void MapComponentTick()
 		{
 			base.MapComponentTick();
+			if (Ship != null)
+			{
+				if (!WorldComponent_GravshipController.CutsceneInProgress) //takeoff is over, the ship is only a world object now, put it here
+				{
+					SpaceShipCache launched = Ship;
+					Ship = null;
+					ShipInteriorMod2.PlaceShip(launched, map, launched.CenterShipOnMap(map));
+				}
+				return;
+			}
 			dodgeAbility.CompTick();
 			List<SpaceShipCache> shipToRemove = new List<SpaceShipCache>();
 			foreach (SpaceShipCache ship in ShipsOnMap.Values)
@@ -1470,10 +1504,12 @@ namespace SaveOurShip2
 				}
 				Log.Message("SOS2: ".Colorize(Color.cyan) + map + " Removed " + shipToRemove.Count + " ships. Remaining: " + ShipsOnMap.Count);
 			}
-			if (!map.IsSpace())
+			if (!map.IsSOS2Space())
 				return;
 
 			int tick = Find.TickManager.TicksGame;
+			if (tick % 60 == 0)
+				pawnsKeptInside = map.mapPawns.AllPawnsSpawned.Where(p => p.Faction != Faction.OfPlayer && !CanLeaveShip(p)).ToHashSet();
 			if (ShipMapState == ShipMapState.inCombat)
 			{
 				foreach (int index in ShipsToMove)
@@ -1853,81 +1889,9 @@ namespace SaveOurShip2
 					return;
 				}
 			}
-			else if (ShipMapState == ShipMapState.inTransit) //altitude - 0 at max or min only
+			else if (ShipMapState == ShipMapState.inTransit) //straight to the target, so the real distance sets the travel time
 			{
-				if (MapEnginePower > 0)
-				{
-					float transitionSpeed = 0.1f;
-					if (ModsConfig.OdysseyActive)
-                    {
-						// Faster transition for map hopping playstyle when takeof and landing happens rather often
-						// vs "classic" playsyle of launching to orbit once in a playthrough an then doing everything on space map
-						const float transitionScale = 1.6f;
-						transitionSpeed *= transitionScale;
-						if (HasGravEngine)
-                        {
-							// Even faster takeoff with Grav engine
-							transitionSpeed *= transitionScale;
-						}
-                    }
-					if (Heading > 0) //ascend
-					{
-						Altitude += transitionSpeed * MapEnginePower;
-					}
-					else if (Heading < 0) //descend
-					{
-						Altitude -= transitionSpeed * MapEnginePower;
-					}
-				}
-				else if (Altitude > ShipInteriorMod2.altitudeLand) //descend unless in stable or startup altitude
-				{
-					Altitude -= 0.2f;
-				}
-				if (tick % 2 == 0 && ShipInteriorMod2.WorldComp.renderedThatAlready == true)
-					ShipInteriorMod2.WorldComp.renderedThatAlready = false;
-				//move WO
-				//max 1000 = 150, min 130 = 100
-				float ratio = AltitudeRatio;
-                if (!Takeoff) //reverse scaling - altitude always points up
-                {
-                    ratio = 1 - ratio;
-                }
-				//vec to target - vec to origin, scale by altitude
-				//td get a math wizard to make this a curve and point it at equator orbit or around planet to ground
-				Vector3 d = mapParent.targetDrawPos - mapParent.originDrawPos;
-				mapParent.drawPos = mapParent.originDrawPos + new Vector3(d.x * ratio, d.y * ratio, d.z * ratio);
-
-			}
-			//blast landing: the turrets fire now; the target map receives that salvo 600 ticks (10s)
-			//later, simulating the plasma's flight. Gated on Altitude, NOT Heading - Heading goes to 0
-			//at "first burn done", which would silence the rest of the descent's barrage.
-			//OdysseyActive enforces the legal gate (see BlastLanding.CanBlastLand) against a
-			//BlastLandingPending flag scribed with the DLC but loaded without it. Also a soft technical
-			//need in that state: the blast projectile/terrain defs don't load without Odyssey, so the
-			//salvo would fall back to bare direct glassing with no visuals.
-			if (ModsConfig.OdysseyActive && ShipMapState == ShipMapState.inTransit && BlastLandingPending && MoveToMap != null
-				&& Find.Maps.Contains(MoveToMap) && ShipsOnMap.Count > 0
-				&& Altitude > ShipInteriorMod2.altitudeLand + (ShipInteriorMod2.altitudeNominal - ShipInteriorMod2.altitudeLand) * 0.05f)
-			{
-				if (tick % 60 == 0 && Altitude > ShipInteriorMod2.altitudeLand + (ShipInteriorMod2.altitudeNominal - ShipInteriorMod2.altitudeLand) * 0.30f)
-				{
-					SpaceShipCache blastShip = ShipsOnMap.Values.First();
-					if (blastShip != null && !blastShip.Area.NullOrEmpty())
-					{
-						BlastLanding.FireShipTurrets(blastShip); //ship side: turrets fire now
-						blastTargetSalvoTicks.Add(tick + 600); //target side arrives in 10s
-					}
-				}
-				for (int i = blastTargetSalvoTicks.Count - 1; i >= 0; i--) //deliver salvos whose flight time is up
-				{
-					if (tick >= blastTargetSalvoTicks[i])
-					{
-						SpaceShipCache blastShip = ShipsOnMap.Values.First();
-						if (blastShip != null && !blastShip.Area.NullOrEmpty())
-							BlastLanding.BlastTargetSalvo(MoveToMap, blastShip.Area.Select(c => c + MoveToVec).ToHashSet());
-						blastTargetSalvoTicks.RemoveAt(i);
-					}
-				}
+				mapParent.drawPos = Vector3.MoveTowards(mapParent.drawPos, mapParent.targetDrawPos, ShipInteriorMod2.ShipMoveSpeed(this, mapParent.OutputLevel) * 100f);
 			}
 			if (callSlowTick) //origin only: call both slow ticks
 			{
@@ -1950,14 +1914,6 @@ namespace SaveOurShip2
 				{
 					MaintainTick();
 				}
-			}
-		}
-
-		public float AltitudeRatio
-		{
-			get
-			{
-                return (Altitude - ShipInteriorMod2.altitudeLand) / (ShipInteriorMod2.altitudeNominal - ShipInteriorMod2.altitudeLand);
             }
 		}
 
@@ -1984,6 +1940,10 @@ namespace SaveOurShip2
 			foreach (SpaceShipCache ship in ShipsOnMap.Values.ToList())
 			{
 				ship.SlowTick();
+			}
+			if (mapParent != null && !ShipsOnMap.NullOrEmpty())
+			{
+				OrbitSlowTick();
 			}
 			if (ShipMapState == ShipMapState.inCombat)
 			{
@@ -2116,6 +2076,8 @@ namespace SaveOurShip2
 					}
 				}
 			}
+			if (tick % 240 == 0 && breathableZone != null && map.IsSOS2Space()) //air comes and goes slowly, also without any change of the ship
+				RebuildBreathableZone();
 			InvalidateHeadgearCache(tick);
 		}
 		// Maintain command which should be checked more often than every so clled "slow tick" = 60 ticks
@@ -2462,22 +2424,82 @@ namespace SaveOurShip2
 			}
 		}
 
+		// Done during slow tick, burn, fall and recovery of ships in orbit or between orbit and ground
+		private void OrbitSlowTick()
+		{
+			bool canMove = AnyShipCanMove();
+			if (ShipMapState == ShipMapState.inTransit)
+			{
+				if (canMove)
+					StopCrashing();
+				else
+					CrashToGround();
+			}
+			if (mapParent.movingDrawPos)
+			{
+				if (canMove)
+				{
+					MapEnginesOn();
+					MapEnginePower *= ShipInteriorMod2.EngineConsumption(mapParent.OutputLevel, out _);
+				}
+				KillAllOffShip();
+			}
+			else if (canMove && ShipMapState == ShipMapState.nominal) //low burn to stay in orbit
+			{
+				MapEnginesOn();
+				MapEnginePower *= 50f;
+			}
+		}
+
 		// Part of slow tick work for map in transit
 		private void TransitSlowTick(int tick)
         {
 			/*
-			 * transit system:
-			 * on ground, no spacehome: move to new spacehome and transit to orbit (ShipInteriorMod2)
-			 * on ground, spacehome exists: placeworker on spacehome via (MinifiedThingShipMove), spawn and move to transit map, at destination attempt auto move to placeworker, if fail warn
-			 * in orbit on spacehome, only ship: transit spacehome to ground via (MinifiedThingShipMove), at destination attempt auto move to placeworker, if fail make new map and land on it
-			 * in orbit on spacehome with other ships: move to transit map via (MinifiedThingShipMove) and transit to ground, at destination attempt auto move to placeworker, if fail make new map and land on it
-			 all vars are stored in this except WO drawPos (current, target, origin)
+			 * transit system, the world object of this map flies straight to its targetDrawPos:
+			 * from ground to orbit: gravship takeoff, the ship is placed on a new spacehome that flies up (ShipInteriorMod2.LaunchShip)
+			 * from ground with a spacehome in orbit: no transit, the ship lands on the spacehome like a gravship
+			 * from orbit to ground: the map flies down, if there is anything else on it the ship is moved to a temp map first (SpaceShipCache.TryApproachingToMap)
+			 * the landing ritual can be held close to the ground, the ship lands like a gravship after it or at the target
+			 * no ship can move: fall to the ground until engines work again, crash on MoveToMap or on a new map near the ship
 			*/
-			if (Altitude >= ShipInteriorMod2.altitudeNominal) //orbit reached
+			if (ShipsOnMap.NullOrEmpty()) //all ships are gone
 			{
-				Altitude = ShipInteriorMod2.altitudeNominal;
+				MapFullStop();
+				mapParent.movingDrawPos = false;
+				ShipMapState = ShipMapState.burnUpSet;
+				return;
+			}
+			if (!mapParent.movingDrawPos && !Approaching && !Crashing && !FlyingToOrbit) //a ship landed from here, but not everything went with it
+			{
+				FlyOnAfterLanding();
+				return;
+			}
+
+			if (EnginesOn && mapParent.OutputLevel != 1 && mapParent.InSlowDown)
+			{
+				mapParent.outputLevel = 1;
+				if (Approaching)
+				{
+					Building_ShipBridge bridge = MainShip.Bridges.FirstOrDefault(b => b.TryGetComp<CompPilotConsole>()?.engine != null);
+					if (bridge != null)
+						ShipInteriorMod2.BeginLaunchRitual(bridge, true);
+				}
+				Messages.Message("SoS.SpeedDownForLanding".Translate(), MessageTypeDefOf.NeutralEvent);
+				return; //do not land in the same tick, the ritual dialog is open now
+			}
+
+			if (Vector3.Distance(mapParent.targetDrawPos, mapParent.drawPos) > 0.5f)
+				return;
+
+			if (Approaching || Crashing) //ground reached
+			{
+				LandShip();
+			}
+			else if (FlyingToOrbit) //orbit reached
+			{
 				MapFullStop();
 				BurnTimer = 0;
+				mapParent.movingDrawPos = false;
 				Map spacehome = ShipInteriorMod2.FindPlayerShipMap();
 				if (spacehome == null) //spacehome is gone, make new
 				{
@@ -2487,7 +2509,7 @@ namespace SaveOurShip2
 				{
 					if (ShipInteriorMod2.CanShipLandOnMap(map, MoveToMap)) //landing area clear
 					{
-						ShipInteriorMod2.MoveShip(ShipsOnMap.Values.First().Core, MoveToMap, MoveToVec);
+						ShipInteriorMod2.PlaceShip(MainShip, MoveToMap, MoveToVec);
 						if (MapShipCells.NullOrEmpty() && !map.PlayerPawnsForStoryteller.Any())
 						{
 							ShipMapState = ShipMapState.burnUpSet; //remove transit map if clear
@@ -2504,90 +2526,56 @@ namespace SaveOurShip2
 				}
 				else //arriving on spacehome
 				{
-					((WorldObjectOrbitingShip)map.Parent).SetNominalPos();
+					mapParent.SetNominalPos(Hovering);
 					ShipMapState = ShipMapState.nominal;
 					Find.LetterStack.ReceiveLetter(TranslatorFormattedStringExtensions.Translate("SoS.OrbitAchieved"), TranslatorFormattedStringExtensions.Translate("SoS.OrbitAchievedDesc"), LetterDefOf.PositiveEvent);
 				}
 			}
-			else if (Altitude <= ShipInteriorMod2.altitudeLand && (Heading < 1 || !EnginesOn && BurnTimer > tick + 300)) //ground reached or fail to start engines in time - land/crash
+		}
+
+		// Land or crash, the player picks the place on the map
+		public void LandShip()
+		{
+			if (ShipInteriorMod2.ShipOnItsWay) //another ship lands right now, this one waits for the next slow tick
+				return;
+			WorldObjectOrbitingShip parent = mapParent; //this map can be removed by the landing
+			MapFullStop();
+			BurnTimer = 0;
+			if (MoveToMap == null || !Find.Maps.Contains(MoveToMap)) //fell from space or map was closed, use the player map or tile next to the ship
 			{
-				Altitude = ShipInteriorMod2.altitudeLand;
-				MapFullStop();
-				BurnTimer = 0;
-				int targetTile = -1;
-
-				if (Takeoff) //fell from space
+				MoveToTile = ShipInteriorMod2.FindBestTileNearestShip(parent, out MoveToMap);
+				if (MoveToMap == null)
 				{
-					if (PrevMap == null) //takeoff map was closed
-						MoveToTile = PrevTile;
-					else
-						MoveToMap = PrevMap;
-				}
-
-				//transit is over - drop all bombardment state now, whichever branch lands the ship.
-				//BlastLandingPending and undelivered blastTargetSalvoTicks are scribed; anything left
-				//behind here (target map closed, salvo stranded past the altitude cutoff) would replay
-				//as an instant barrage at the start of this map comp's next blast landing.
-				bool wasBlastLanding = BlastLandingPending;
-				BlastLandingPending = false;
-				blastTargetSalvoTicks.Clear();
-
-				if (MoveToMap != null) //ground map exists
-				{
-					SpaceShipCache landed = ShipsOnMap.Values.First();
-					HashSet<IntVec3> landCells = wasBlastLanding ? landed.Area.Select(c => c + MoveToVec).ToHashSet() : null;
-					if (wasBlastLanding)
-						BlastLanding.FinalizeLandingZone(MoveToMap, landCells); //clear cells the random salvos missed
-					ShipInteriorMod2.MoveShip(landed.Core, MoveToMap, MoveToVec);
-					if (wasBlastLanding)
-						BlastLanding.ClearLandingZone(MoveToMap, landCells); //no heat motes or fires under the hull
-				}
-				else //moveto map was closed or no room
-				{
-					targetTile = MoveToTile;
-					PlanetTile tile = -1;
-					List<PlanetTile> tiles = ShipInteriorMod2.PossibleShipLandingTiles(targetTile, 2, 5);
-					if (!tiles.NullOrEmpty())
-						tile = tiles.RandomElement();
-					else
+					if (MoveToTile == -1) //td ship gone, pawns spawn like vanilla on random nearby map via pods
 					{
-						tiles = ShipInteriorMod2.PossibleShipLandingTiles(targetTile, 5, 20);
-						if (!tiles.NullOrEmpty())
-							tile = tiles.RandomElement();
-					}
-					if (tile != -1)
-					{
-						SettleUtility.AddNewHome(tile, Faction.OfPlayer); //td change this to landed ship
-						var newMapPar = GetOrGenerateMapUtility.GetOrGenerateMap(tile, map.Size, null).Parent;
-						((Settlement)newMapPar).Name = "Landed ship";
-						ShipInteriorMod2.MoveShip(ShipsOnMap.Values.First().Core, newMapPar.Map, IntVec3.Zero, clearArea: true);
-					}
-					else //td ship gone, pawns spawn like vanilla on random nearby map via pods
-					{
+						parent.movingDrawPos = false;
 						ShipMapState = ShipMapState.burnUpSet;
+						return;
 					}
+					SettleUtility.AddNewHome(MoveToTile, Faction.OfPlayer).Name = "Landed ship"; //td change this to landed ship
+					MoveToMap = GetOrGenerateMapUtility.GetOrGenerateMap(MoveToTile, map.Size, null);
 				}
 			}
-			else if (EnginesOn && Heading < 0 && Altitude < ShipInteriorMod2.altitudeNominal - 50) //end first burn down
+			ShipInteriorMod2.PlaceShipWithMarker(MainShip, MoveToMap);
+			parent.movingDrawPos = false;
+			Approaching = false;
+			Crashing = false;
+		}
+		// Other ships and parts that broke off can still be here after the landing
+		private void FlyOnAfterLanding()
+		{
+			if (ShipsOnMap.Values.All(s => s.IsWreck) && !map.PlayerPawnsForStoryteller.Any())
 			{
-				Log.Message("first burn done");
-				MapFullStop();
+				ShipMapState = ShipMapState.burnUpSet;
+				return;
 			}
-
-			if (Heading > 0) //consume fuel, if not enough engine power, lose altitude
-			{
-				//reduce durration per engine vs mass
-				if (AnyShipCanMove() && EnginesOn) //can we move and should we move
-				{
-					MapEnginesOn();
-					MapEnginePower *= 400f;
-				}
-				else
-				{
-					MapFullStop();
-				}
-			}
-			KillAllOffShip();
+			if (AnyShipCanMove()) //back to orbit, ships that can not fly fall down on the same map
+				MoveToMap = null;
+			mapParent.GetGroundSpacePos(mapParent.drawPos, true);
+			mapParent.targetDrawPos = Hovering ? mapParent.hoverPos : mapParent.spacePos;
+			Heading = 1;
+			BurnTimer = Find.TickManager.TicksGame;
+			StartTransit();
 		}
 
 		// Done during slow tick
@@ -2610,7 +2598,7 @@ namespace SaveOurShip2
 		private void InvalidateHeadgearCache(int tick)
         {
 			// Invalidate caches related to DrawHelmetsInUnbreathable Harmony patch
-			if (Find.CurrentMap == map && map.IsSpace())
+			if (Find.CurrentMap == map && map.IsSOS2Space())
 			{
 				// Wait intervals are really big in order to have minimal performance impact
 				// Intended casee to cover is player starter ship or some ship in player fleet not having life support for days
@@ -2746,23 +2734,43 @@ namespace SaveOurShip2
 		public void KillAllOffShip()
 		{
 			List<Pawn> pawns = new List<Pawn>();
+			HashSet<Thing> attachments = new HashSet<Thing>();
 			HashSet<Thing> things = new HashSet<Thing>();
-			foreach (IntVec3 v in map.AllCells.Except(MapShipCells.Keys)) //kill anything off ship
+			foreach (IntVec3 v in map.AllCells) //kill anything off ship
 			{
+				if (MapShipCells.ContainsKey(v))
+					continue;
 				foreach (Thing t in v.GetThingList(map))
 				{
 					if (t is Pawn p)
 						pawns.Add(p);
+					else if (t.def.building?.isAttachment ?? false)
+						attachments.Add(t);
+					else
 					things.Add(t);
 				}
 			}
-			foreach (Thing t in things)
+			foreach (Thing t in attachments.Concat(things)) //attachments first, they are destroyed with their wall
 			{
+				if (!t.Destroyed)
 				t.Destroy();
 			}
 			foreach (Pawn p in pawns)
 			{
 				p.Kill(new DamageInfo(DamageDefOf.Crush, 10000));
+			}
+		}
+		public SpaceShipCache MainShip //heaviest ship, a wreck only if there is no other ship
+		{
+			get
+			{
+				SpaceShipCache mainShip = null;
+				foreach (SpaceShipCache ship in ShipsOnMap.Values)
+				{
+					if (mainShip == null || (mainShip.IsWreck && !ship.IsWreck) || (mainShip.IsWreck == ship.IsWreck && ship.MassSum > mainShip.MassSum))
+						mainShip = ship;
+				}
+				return mainShip;
 			}
 		}
 		public bool AnyShipCanMove() //any non stuck ship has a working and fueled engine and is aligned
@@ -2822,7 +2830,8 @@ namespace SaveOurShip2
 		}
 
         //find worst t/w ship, getting final value, same as T/W shown in UI. 
-        public float SlowestThrustRatio(out SpaceShipCache blockingShip, out SpaceShipCache slowestShip)
+		//by default only engines that are burning now count, with maxThrust all engines that can burn
+		public float SlowestThrustRatio(out SpaceShipCache blockingShip, out SpaceShipCache slowestShip, bool maxThrust = false)
 		{
 			blockingShip = null;
 			slowestShip = null;
@@ -2832,14 +2841,14 @@ namespace SaveOurShip2
 			float minThrustRatio = float.MaxValue;
 			foreach (SpaceShipCache ship in ShipsOnMap.Values)
 			{
-				if (ship.BuildingCount < 5 && ship.ThrustRatio == 0)
+				if (ship.BuildingCount < 5 && ship.MaxThrustRatio == 0)
 					continue;
 				if (!ship.CanMove())
 				{
 					blockingShip = ship;
 					return 0;
 				}
-				float currenThrustRatio = ship.ThrustRatio;
+				float currenThrustRatio = maxThrust ? ship.MaxThrustRatio : ship.CurrentThrustRatio;
 				if (currenThrustRatio == 0)
 				{
 					blockingShip = ship;
@@ -2921,7 +2930,7 @@ namespace SaveOurShip2
 						t.Destroy();
 					}
 				}
-				ShipInteriorMod2.MoveShip(core, ShipGraveyard, IntVec3.Zero);
+				ShipInteriorMod2.MoveShip(core, ShipGraveyard, IntVec3.Zero, null, 0);
 			}
 			Log.Warning("SOS2: ".Colorize(Color.cyan) + map + " Ships remaining: " + ShipsOnMap.Count);
 			foreach (SpaceShipCache s in ShipsOnMap.Values)

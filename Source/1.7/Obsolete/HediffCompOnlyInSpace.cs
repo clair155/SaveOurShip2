@@ -10,7 +10,7 @@ namespace SaveOurShip2
 	{
 		public override void CompPostTick(ref float severityAdjustment)
 		{
-			if (parent.pawn.Spawned && parent.pawn.Map.IsSpace())
+			if (parent.pawn.Spawned && parent.pawn.Map.IsSOS2Space())
 				parent.pawn.health.RemoveHediff(parent);
 		}
 	}*/

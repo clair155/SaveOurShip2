@@ -25,11 +25,24 @@ namespace SaveOurShip2
 		{
 			get { return props as CompProps_EngineTrail; }
 		}
-		public virtual int FuelUse
+		//fuel for a second of burn, depends on the output level of the ship and on its thrust/weight ratio
+		public virtual float FuelUse
 		{
             get
             {
-                return Props.fuelUse;
+				float fuelFactor = 1f;
+				float ratio = 1f;
+				if (parent.Map?.Parent is WorldObjectOrbitingShip wo)
+				{
+					if (wo.movingDrawPos)
+						ShipInteriorMod2.EngineConsumption(wo.OutputLevel, out fuelFactor);
+					else
+						fuelFactor = 0.01f;
+					float currentRatio = ship?.CurrentThrustRatio ?? 0f;
+					if (currentRatio > 0f)
+						ratio = currentRatio;
+				}
+				return Props.fuelUse * fuelFactor / ratio;
             }
         }
 		public virtual int Thrust
@@ -50,7 +63,7 @@ namespace SaveOurShip2
 					return Thrust;
 			}
 		}
-		public bool PodFueled => refuelComp.Props.fuelFilter.AllowedThingDefs.Contains(ResourceBank.ThingDefOf.ShuttleFuelPods);
+		public bool PodFueled => refuelComp != null && refuelComp.Props.fuelFilter.AllowedThingDefs.Contains(ResourceBank.ThingDefOf.ShuttleFuelPods);
 		public bool active = false;
 		int size;
 		public HashSet<IntVec3> ExhaustArea = new HashSet<IntVec3>();
@@ -58,6 +71,7 @@ namespace SaveOurShip2
 		public CompFlickable flickComp;
 		public CompRefuelable refuelComp;
 		public CompPowerTrader powerComp;
+		public SpaceShipCache ship; //set by the ship cache
 
 		public virtual bool CanFire()
 		{
@@ -68,7 +82,7 @@ namespace SaveOurShip2
 					if (powerComp.PowerOn)
 						if (refuelComp != null)
 						{
-							return refuelComp.Fuel > FuelUse;
+							return refuelComp.Fuel != 0;
 						}
 						else
 						{
@@ -79,7 +93,7 @@ namespace SaveOurShip2
 				{
 					return true;
 				}
-				else if (refuelComp.Fuel > FuelUse)
+				else if (refuelComp.Fuel != 0)
 				{
 					return true;
 				}
@@ -96,7 +110,7 @@ namespace SaveOurShip2
 					{
 						if (refuelComp != null)
 						{
-							return refuelComp.Fuel > FuelUse;
+							return refuelComp.Fuel != 0;
 						}
 						else
 						{
@@ -110,7 +124,7 @@ namespace SaveOurShip2
 					{
 						return true;
 					}
-					else if (refuelComp.Fuel > FuelUse)
+					else if (refuelComp.Fuel != 0)
 					{
 						return true;
 					}
@@ -322,7 +336,7 @@ namespace SaveOurShip2
 					}
 					if (refuelComp != null)
 					{
-						if (refuelComp.Fuel < FuelUse)
+						if (refuelComp.Fuel == 0)
 						{
 							Off();
 							return;

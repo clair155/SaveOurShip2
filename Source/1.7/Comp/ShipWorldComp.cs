@@ -15,9 +15,13 @@ namespace SaveOurShip2
 		public List<string> Unlocks = new List<string>();
 		public bool startedEndgame;
 		public bool SoSWin = false;
-		public bool renderedThatAlready = false;
 		public List<Building_ShipSensor> Sensors = new List<Building_ShipSensor>();
 		public bool MoveShipFlag = false;
+		public bool LaunchShipFlag = false;
+		//set when the launch ritual starts, used by its outcome
+		public bool ArriveShipFlag = false; //ship goes to MoveToMap of its map, else to orbit
+		public bool HoverShipFlag = false; //ship stops below the orbit
+		public bool SkipLandingCutscene = false; //the gravship that lands next only moves on its map
 		// If player had already had space map, for tutorial-ish letter.
 		private bool hadSpaceMap = false;
 		private float? previousThreatScale = null;
@@ -141,6 +145,19 @@ namespace SaveOurShip2
 			}
 		}
 
+		//saved while a ship waits for its landing place: the game does not save that its things are moved, not built
+		private void ContinueLanding()
+		{
+			Gravship gravship = Find.GravshipController?.landingMarker?.gravship;
+			if (gravship == null)
+				return;
+			MoveShipFlag = true;
+			foreach (Thing thing in gravship.Things)
+				thing.beingTransportedOnGravship = true;
+			foreach (Pawn pawn in gravship.Pawns)
+				pawn.beingTransportedOnGravship = true;
+		}
+
 		public override void ExposeData()
 		{
 			base.ExposeData();
@@ -156,6 +173,9 @@ namespace SaveOurShip2
 			Scribe_Values.Look<int>(ref LastStashedShipRequestTick, "LastStashedShipRequestTick", -GenDate.TicksPerYear);
 			Scribe_Values.Look<bool>(ref hadSpaceMap, "hadSpaceMap");
 			Scribe_Values.Look<bool>(ref difficultyLetterShown, "difficultyDialogShown");
+			Scribe_Values.Look<bool>(ref ArriveShipFlag, "ArriveShipFlag", false);
+			Scribe_Values.Look<bool>(ref HoverShipFlag, "HoverShipFlag", false);
+			Scribe_Values.Look<bool>(ref SkipLandingCutscene, "SkipLandingCutscene", false);
 			Scribe_Deep.Look<WeaponGroupManager>(ref weaponGroups, "weaponGroups");
 			if (weaponGroups == null)
 			{
@@ -175,6 +195,7 @@ namespace SaveOurShip2
 			if (Scribe.mode == LoadSaveMode.PostLoadInit)
 			{
 				previousThreatScale = Find.Storyteller.difficulty.threatScale;
+				LongEventHandler.ExecuteWhenFinished(ContinueLanding);
 			}
 			/*if (Scribe.mode!=LoadSaveMode.Saving)
 			{

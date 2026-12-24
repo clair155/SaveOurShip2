@@ -44,8 +44,8 @@
 	  <li TKey="SoSTipImprovisedShuttleBay">Hardpoint can be used as improvised shuttle bay for personal shuttle or even 3 by 3 shuttle on small ships. Unlike proper bay, hardpoint will make room exposed to vacuum.</li>
 
       <!-- Misc ship stuff -->
-      <li TKey="SoSTipVacuum">Vacuum exposure is not fun. Be sure to have EVA suits on hand in case of a hull breach.</li>
-      <li TKey="SoSTipLifeSupport">A ship only needs one life support system, but having a backup can save your crew in an emergency.</li>
+      <li TKey="SoSTipVacuum">Vacuum exposure is not fun. Be sure to have vacsuits on hand in case of a hull breach.</li>
+      <li TKey="SoSTipLifeSupport">Rooms of a ship need oxygen pumps. Having more of them than necessary can save your crew in an emergency.</li>
       <li TKey="SoSTipInterstellar">To travel between planets, you'll need a Johnson-Tanaka drive, a ship computer core, and lots of stored energy.</li>
       <li TKey="SoSTipReactor">Ship reactors can be overdriven, increasing their power output at the risk of fire and radiation exposure.</li>
       <li TKey="SoSTipCapacitor">Ship capacitors contain an integrated fuse system, preventing short-circuit events.</li>

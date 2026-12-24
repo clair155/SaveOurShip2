@@ -16,25 +16,13 @@ namespace SaveOurShip2
 				{
 					return false;
 				}
-				bool isEmptyOdysseySpace = false;
-				TerrainDef terrain = map.terrainGrid.TerrainAt(loc);
-				if (ModsConfig.OdysseyActive)
+				if (map.terrainGrid.TerrainAt(loc) == TerrainDefOf.Space)
 				{
-					isEmptyOdysseySpace = map.terrainGrid.TerrainAt(loc) == TerrainDefOf.Space;
-					TerrainDef foundation = map.terrainGrid.FoundationAt(loc);
-					if (foundation?.IsSubstructure ?? false)
-					{
-						// Not allowed to mix spaceship and gravship hull, that can cause issues
-						isEmptyOdysseySpace = false;
-					}
-				}
-				if (isEmptyOdysseySpace)
-                {
 					return true;
-                }
-				// Hull plating assumes heavy terrain need, but doesn't have that in XML in order to skip affordance check for empty Ody space
+				}
+				// Hull plating assumes heavy terrain need, but doesn't have that in XML in order to skip affordance check for empty space
 				TerrainAffordanceDef requiredTerrain = TerrainAffordanceDefOf.Heavy;
-				if (!loc.GetAffordances(map).Contains(requiredTerrain) && !isEmptyOdysseySpace)
+				if (!loc.GetAffordances(map).Contains(requiredTerrain))
 				{
 					// Vanilla string key
 					return new AcceptanceReport(TranslatorFormattedStringExtensions.Translate("TerrainCannotSupport_TerrainAffordance", def, requiredTerrain).CapitalizeFirst());

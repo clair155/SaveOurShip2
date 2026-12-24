@@ -15,6 +15,7 @@ using System.IO;
 using static SaveOurShip2.ModSettings_SoS;
 using Vehicles;
 using SaveOurShip2.Vehicles;
+using PipeSystem;
 
 namespace SaveOurShip2
 {
@@ -65,7 +66,8 @@ namespace SaveOurShip2
 			{
 				try
 				{
-					Section dummySection = new Section(new IntVec3(0, 0, 0), null);
+					//the constructor needs a map
+					Section dummySection = (Section)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Section));
 					SectionLayer_Gas dummyGasLayer = new SectionLayer_Gas(dummySection);
 				}
 				catch (Exception e)
@@ -161,9 +163,6 @@ namespace SaveOurShip2
 		// Historical builds are not available, so for sure can be increased just to next build, 4066
 		// Should be increased further if on old game version clean modlist fails with error applying harmony patch.
 		public const int SOS2ReqCurrentBuild = 4066;
-
-		public const float altitudeNominal = 1000f; //nominal altitude for ship map background render
-		public const float altitudeLand = 110f; //min altitude for ship map background render
 		public const float crittersleepBodySize = 0.7f;
 		// Critterslep casket with less slots allowed to hold large anoimals (5 is Alpha Thrumbo body size)
 		// because it is not viable to add separate building with ggraphical asset just for large animals.
@@ -174,7 +173,11 @@ namespace SaveOurShip2
 		 // Bonus (= cost reductuion) from 1 fuel optimizer, 2 max.
 		public const float pctFuelTakeoffPerOptimizer = 0.105f;
 		public const float pctFuelLand = 0.1f;
-
+		public const int groundRadius = 100;
+		public const int hoverRadius = 110;
+		public const int spaceRadius = 150;
+		public const int defaultConsumption = 5;
+		public const float defaultConsumptionFactor = 0.2f;
 		public static bool loadedGraphics = false;
 		public static bool HasSoS2CK = false;
 		public static Map shipOriginMap = null; //used to check for shipmove map size problem in placeworker, reset after move
@@ -183,6 +186,7 @@ namespace SaveOurShip2
 		public static bool LoadShipClassicIdeoMode; // Has to be applied with a delay when loading ship
 		public static bool StartShipFlag; //as above but for ScenPart_StartInSpace
 		public static bool ArchoIdeoFlag;
+
 		public static bool MoveShipFlag //set on ship move/remove
 		{
 			get
@@ -192,6 +196,72 @@ namespace SaveOurShip2
 			set
 			{
 				WorldComp.MoveShipFlag = value;
+			}
+		}
+
+		//SOS2 moves the ship itself (wrecks, captured and stabilized ships), not as a gravship
+		public static bool MovingWithoutGravship => MoveShipFlag && !GravshipUtility.generatingGravship && !GravshipPlacementUtility.placingGravship;
+
+		//picked up or placed as a part of a ship, by the gravship system or by SOS2
+		public static bool MovedInBulk(Thing thing) => thing.BeingTransportedOnGravship || MovingWithoutGravship;
+
+		public static bool LaunchShipFlag
+		{
+			get
+			{
+				return WorldComp?.LaunchShipFlag ?? false;
+			}
+			set
+			{
+				if (WorldComp != null)
+				{
+					WorldComp.LaunchShipFlag = value;
+				}
+			}
+		}
+
+		public static bool ArriveShipFlag
+		{
+			get
+			{
+				return WorldComp?.ArriveShipFlag ?? false;
+			}
+			set
+			{
+				if (WorldComp != null)
+				{
+					WorldComp.ArriveShipFlag = value;
+				}
+			}
+		}
+
+		public static bool HoverShipFlag
+		{
+			get
+			{
+				return WorldComp?.HoverShipFlag ?? false;
+			}
+			set
+			{
+				if (WorldComp != null)
+				{
+					WorldComp.HoverShipFlag = value;
+				}
+			}
+		}
+
+		public static bool SkipLandingCutscene
+		{
+			get
+			{
+				return WorldComp?.SkipLandingCutscene ?? false;
+			}
+			set
+			{
+				if (WorldComp != null)
+				{
+					WorldComp.SkipLandingCutscene = value;
+				}
 			}
 		}
 
@@ -223,10 +293,9 @@ namespace SaveOurShip2
 		{
 			// World component is stored as static, therefore needs to be purged on save chane or new game
 			PurgeWorldComp();
+			PostSetupAfterPlacing.Forget(); //a landing place was picked in the game before
 			// Harmony patch caches and performance caches
-            WorldUpdateRadiusHandler.PrurgeLayerRadiusSettings();
             FasterComfortableTemperature.PurgeCache();
-			AccessExtensions.Utility.RecacheSpaceMaps();
 		}
 
         public static void PurgeWorldComp()
@@ -592,6 +661,64 @@ namespace SaveOurShip2
 		public static PlanetTile worldTileOverride = PlanetTile.Invalid;
 		public static PlanetTile launchOrigin = PlanetTile.Invalid;
 
+		private static void PowerBuildings(Dictionary<Thing, Thing> connectParents, Dictionary<Thing, bool> poweredOn)
+		{
+			using (new ProfilerBlock("Power"))
+			{
+				Thing value;
+				foreach (KeyValuePair<Thing, Thing> connectParent in connectParents)
+				{
+					connectParent.Deconstruct(out var key, out value);
+					Thing thing = key;
+					Thing thing2 = value;
+					if (thing2 != null && thing2.Spawned)
+					{
+						PowerConnectionMaker.DisconnectFromPowerNet(thing.TryGetComp<CompPower>());
+						thing.TryGetComp<CompPower>().ConnectToTransmitter(thing2.TryGetComp<CompPower>());
+					}
+				}
+				foreach (KeyValuePair<Thing, bool> item in poweredOn)
+				{
+					item.Deconstruct(out value, out var value2);
+					Thing thing3 = value;
+					bool powerOn = value2;
+					thing3.TryGetComp<CompPowerTrader>().PowerOn = powerOn;
+					// Buildings that were off only for lack of power keep their switch on
+					if (powerOn && thing3.TryGetComp<CompPowerTrader>().flickableComp != null)
+					{
+						thing3.TryGetComp<CompPowerTrader>().flickableComp.SwitchIsOn = powerOn;
+						thing3.TryGetComp<CompPowerTrader>().flickableComp.wantSwitchOn = powerOn;
+					}
+				}
+			}
+		}
+
+		private static IEnumerable<RoomTemperatureVacuum.Data> RoomTemperatures(List<RoomTemperatureVacuum> roomTemperatures)
+		{
+			foreach (RoomTemperatureVacuum roomTemperature in roomTemperatures)
+			{
+				yield return new RoomTemperatureVacuum.Data
+				{
+					local = roomTemperature.roomCell,
+					temperature = roomTemperature.temperature,
+					vacuum = roomTemperature.vacuum
+				};
+			}
+		}
+
+		private static void ApplyTemperatureVacuumFromBase(IEnumerable<RoomTemperatureVacuum.Data> roomTemperatures, Map map)
+		{
+			foreach (RoomTemperatureVacuum.Data roomTemperature in roomTemperatures)
+			{
+				Room room = roomTemperature.local.GetRoom(map);
+				if (room != null && !room.ExposedToSpace)
+				{
+					room.Temperature = roomTemperature.temperature;
+					room.Vacuum = (room.ExposedToSpace ? 1f : roomTemperature.vacuum);
+				}
+			}
+		}
+
 		private static PlanetTile FindWorldTileOnSurface()
 		{
 			return PlanetTile.Invalid;
@@ -601,6 +728,40 @@ namespace SaveOurShip2
 		{
 			// No squares for speed
 			return Mathf.Abs(longLatOrigin.x - longLatDest.x) + Mathf.Abs(longLatOrigin.y - longLatDest.y);
+		}
+
+		// Fuel use of ship engines rises with the output level (0-2) that the player picks at the bridge.
+		public static float EngineConsumption(int level, out float fuelFactor)
+		{
+			float num = 1f;
+			float factor = 0f;
+			for (int i = 0; i < level; i++)
+			{
+				num *= 10f;
+				factor += defaultConsumptionFactor;
+			}
+			fuelFactor = (num / 100f) * (factor + 1f);
+			return (factor * level * defaultConsumption * num) + defaultConsumption * num;
+		}
+
+		// Speed of the ship on the world map, in world units per tick.
+		public static float ShipMoveSpeed(ShipMapComp mapComp, int outputLevel)
+		{
+			int level = 1;
+			float ratio = 1f;
+			if (!mapComp.Crashing && !mapComp.ShipsOnMap.NullOrEmpty())
+			{
+				ratio = 0f;
+				foreach (SpaceShipCache ship in mapComp.ShipsOnMap.Values)
+				{
+					ratio = Mathf.Max(ratio, ship.CurrentThrustRatio);
+				}
+			}
+			for (int i = 0; i < outputLevel; i++)
+			{
+				level *= 10;
+			}
+			return 0.000001f * level * Mathf.Min(1f, ratio);
 		}
 
 		public static PlanetTile FindNearestOrbitTileTo(Vector2 originLongLat)
@@ -695,7 +856,11 @@ namespace SaveOurShip2
 		private static PlanetTile FindWorldTileInOrbit()
 		{
 			PlanetTile result = PlanetTile.Invalid;
-			if (launchOrigin != PlanetTile.Invalid)
+			if (launchOrigin != PlanetTile.Invalid && !launchOrigin.Tile.OnSurface)
+			{
+				result = launchOrigin;
+			}
+			else if (launchOrigin != PlanetTile.Invalid)
 			{
 				result = FindNearestOrbitTileTo(Find.WorldGrid.LongLatOf(launchOrigin));
 				result = FindFreeTileNear(result);
@@ -707,7 +872,34 @@ namespace SaveOurShip2
 			launchOrigin = PlanetTile.Invalid;
 			return result;
 		}
-
+		public static PlanetTile FindBestTileNearestShip(WorldObjectOrbitingShip wo, out Map map) //slower, will find tile nearest to ship object pos
+		{
+			SurfaceLayer layer = (SurfaceLayer)Find.WorldGrid.FirstLayerOfDef(PlanetLayerDefOf.Surface);
+			PlanetTile bestTile = PlanetTile.Invalid;
+			List<SurfaceTile> tiles = Find.WorldGrid.Tiles.ToList();
+			map = null;
+			tiles.SortBy((SurfaceTile x) => Vector3.Distance(Find.WorldGrid.GetTileCenter(x.tile), wo.drawPos));
+			foreach (SurfaceTile tile in tiles)
+			{
+				PlanetTile pTile = tile.tile;
+				Settlement settlement = Find.WorldObjects.SettlementBaseAt(pTile);
+				if (settlement != null && settlement.Faction == Faction.OfPlayer)
+				{
+					map = settlement.Map;
+				}
+				else if (TileFinder.IsValidTileForNewSettlement(pTile, null, true))
+				{
+					bestTile = pTile;
+					break;
+				}
+			}
+			if (bestTile == PlanetTile.Invalid)
+			{
+				Log.Message("Cannot find a best tile");
+				bestTile = FindWorldTile();
+			}
+			return bestTile;
+		}
 		public static PlanetTile FindWorldTileOnLayers(bool allowSpace = true) //slower, will find tile nearest to ship object pos
 		{
 			float bestAbsLatitude = float.MaxValue;
@@ -740,16 +932,16 @@ namespace SaveOurShip2
 			}
 			return bestTile;
 		}
-		public static Map GeneratePlayerShipMap(IntVec3 size)
+		public static Map GeneratePlayerShipMap(IntVec3 size, bool existingMap = true)
 		{
-			if (Current.ProgramState != ProgramState.MapInitializing)
+			if (existingMap && Current.ProgramState != ProgramState.MapInitializing)
 			{
 				var m = FindPlayerShipMap();
 				if (m != null)
 					return m;
 			}
 			WorldObjectOrbitingShip orbiter = (WorldObjectOrbitingShip)WorldObjectMaker.MakeWorldObject(ResourceBank.WorldObjectDefOf.ShipOrbiting);
-			orbiter.SetNominalPos();
+			orbiter.SetNominalPos(false);
 			orbiter.SetFaction(Faction.OfPlayer);
 			if (worldTileOverride == PlanetTile.Invalid)
 			{
@@ -760,10 +952,10 @@ namespace SaveOurShip2
 				orbiter.Tile = worldTileOverride;
 			}
 			Find.WorldObjects.Add(orbiter);
-			Map map = MapGenerator.GenerateMap(size, orbiter, orbiter.MapGeneratorDef,null,null,false);
+			Map map = MapGenerator.GenerateMap(size, orbiter, orbiter.MapGeneratorDef, null, null, false);
 
 			// When generating space map for the first time
-			if(WorldComp.LastFoundAmplifierTick == 0)
+			if (WorldComp.LastFoundAmplifierTick == 0)
             {
 				WorldComp.LastFoundAmplifierTick = Find.TickManager.TicksGame;
 			}
@@ -999,6 +1191,7 @@ namespace SaveOurShip2
 						Log.Error("Fleet ship not found in database");
 						return;
 					}
+					mapComp.CacheOff = true; //PostProcessShip has turned the cache on for the ship before
 					GenerateShipDef(DefDatabase<ShipDef>.GetNamedSilentFail(shipDef.ships[i].ship), map, passingShip, fac, lord, out coresOut, out areaOut, out plantersOut, shipActive, clearArea, wreckLevel, shipDef.ships[i].offsetX, shipDef.ships[i].offsetZ, navyDef);
 					cores.AddRange(coresOut);
 					area.AddRange(areaOut);
@@ -1125,6 +1318,7 @@ namespace SaveOurShip2
 					Log.Message("random ship: " + shipDef + " CR remain: " + CR);
 					if (shipDef != null)
 					{
+						mapComp.CacheOff = true; //PostProcessShip has turned the cache on for the ship before
 						GenerateShipDef(shipDef, map, passingShip, fac, lord, out coresOut, out areaOut, out plantersOut, !shipActive, false, wreckLevel, offsetX, offsetZAdj, navyDef);
 						cores.AddRange(coresOut);
 						area.AddRange(areaOut);
@@ -1525,6 +1719,18 @@ namespace SaveOurShip2
 									refuel = refuelComp.Props.fuelCapacity * Rand.Gaussian(0.1f, 0.02f);
 								refuelComp.Refuel(refuel);
 							}
+							CompResourceStorage compRS = b.TryGetComp<CompResourceStorage>();
+							if (compRS != null)
+							{
+								float refuel;
+								if (wreckLevel < 3)
+								{
+									refuel = compRS.AmountCanAccept * Rand.Gaussian(0.7f, 0.2f);
+								}
+								else
+									refuel = compRS.AmountCanAccept * Rand.Gaussian(0.1f, 0.02f);
+								compRS.AddResource(refuel);
+							}
 							var powerComp = b.TryGetComp<CompPowerTrader>();
 							if (powerComp != null)
 								powerComp.PowerOn = true;
@@ -1852,6 +2058,8 @@ namespace SaveOurShip2
 						GenExplosion.DoExplosion(btd.Position, map, Rand.Range(1.9f, 4.9f), DamageDefOf.Flame, null);
 					var refuelComp = btd.TryGetComp<CompRefuelable>();
 					refuelComp?.ConsumeFuel(refuelComp.Fuel);
+					CompResourceStorage compRS = btd.TryGetComp<CompResourceStorage>();
+					compRS?.DrawResource(compRS.AmountStored);
 					btd.Destroy();
 				}
 				//td remove floors?
@@ -2066,7 +2274,7 @@ namespace SaveOurShip2
 		{
 			//HashSet<Room> validRooms = new HashSet<Room>();
 			map.regionAndRoomUpdater.RebuildAllRegionsAndRooms();
-			if (map.IsSpace())
+			if (map.IsSOS2Space())
 				map.fogGrid.ClearAllFog();
 
 			//remove fog on turrets, sinks, bays
@@ -2112,7 +2320,7 @@ namespace SaveOurShip2
 			}
 
 			// Do not fog ships that are spawned for player
-			bool needSetFog = map.IsSpace() ? !clearArea : true;
+			bool needSetFog = map.IsSOS2Space() ? !clearArea : true;
 			bool fogValue = fac != null;			
 			if (needSetFog)
 			{
@@ -2159,6 +2367,11 @@ namespace SaveOurShip2
 			//if (Current.ProgramState == ProgramState.Playing)
 			//	map.mapDrawer.RegenerateEverythingNow();
 			map.GetComponent<ShipMapComp>().RecacheMap();
+			foreach (SpaceShipCache ship in map.GetComponent<ShipMapComp>().ShipsOnMap.Values)
+			{
+				ship.ForceRePower = 2;
+			}
+			map.powerNetManager.UpdatePowerNetsAndConnections_First();
 		}
 		public static List<IntVec3> FindCellOnOuterHull(Map map, int max, CellRect shipArea)
 		{
@@ -2276,6 +2489,8 @@ namespace SaveOurShip2
 				{
 					var refuelComp = b.TryGetComp<CompRefuelable>();
 					refuelComp?.ConsumeFuel(refuelComp.Fuel);
+					CompResourceStorage compRS = b.TryGetComp<CompResourceStorage>();
+					compRS?.DrawResource(compRS.AmountStored);
 					if (wreckLevel == 4 && b.def.CostList != null && b.def.CostList.Any(cost => cost.thingDef == ThingDefOf.ComponentSpacer) && Rand.Chance(0.2f))
 						GenPlace.TryPlaceThing(ThingMaker.MakeThing(ThingDef.Named("ShipChunkSalvage")), b.Position, map, ThingPlaceMode.Near);
 					if (!b.Destroyed)
@@ -2362,9 +2577,30 @@ namespace SaveOurShip2
 		{
 			return rockTerrains.Contains(def);
 		}
+		//rooms with a part of the oxygen net start with air on a new map
+		public static void StartWithAir(Map map)
+		{
+			if (!map.Biome.inVacuum)
+				return;
+			foreach (Thing thing in map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial))
+			{
+				if (thing.TryGetComp<CompResourceTrader>()?.PipeNet?.def.defName != "VGE_OxygenNet")
+					continue;
+				Room room = thing.GetRoom();
+				if (room != null && !room.ExposedToSpace)
+					room.Vacuum = 0f;
+			}
+		}
+
 		public static bool IsHull(TerrainDef def)
 		{
-			return def == ResourceBank.TerrainDefOf.FakeFloorInsideShip || def == ResourceBank.TerrainDefOf.FakeFloorInsideShipMech || def == ResourceBank.TerrainDefOf.FakeFloorInsideShipArchotech;
+			return def != null && (def == TerrainDefOf.Substructure || def == ResourceBank.TerrainDefOf.VGE_GravshipSubscaffold || def == ResourceBank.TerrainDefOf.VGE_GravshipSubarmor || def == ResourceBank.TerrainDefOf.FakeFloorInsideShipMech || def == ResourceBank.TerrainDefOf.FakeFloorInsideShipArchotech);
+		}
+
+		//deck of the ancient and enemy gravships of VGE chapter 2, it can not be claimed or flown
+		public static bool IsForeignDeck(TerrainDef def)
+		{
+			return def != null && (def == ResourceBank.TerrainDefOf.VGE_AncientSubstructure || def == ResourceBank.TerrainDefOf.VGE_EnemySubstructure || def == ResourceBank.TerrainDefOf.VGE_EnemyDamagedSubstructure || def == ResourceBank.TerrainDefOf.VGE_EnemySubarmor);
 		}
 
 		public static List<PlanetTile> PossibleShipLandingTiles(int root, float min, float max)
@@ -2444,19 +2680,68 @@ namespace SaveOurShip2
 			}
 			return true;
 		}
-		public static void LaunchShip(Building core) //make new spacehome, move ship to it and transit to orbit
+		public static void RelinkAllFacilities(SpaceShipCache ship)
 		{
-			//MinifiedThingShipMove counterpart
-			Map originMap = core.Map;
-			IntVec3 size = originMap.Size;
-			var originMapComp = originMap.GetComponent<ShipMapComp>();
-			var ship = originMapComp.ShipsOnMap[((Building_ShipBridge)core).ShipIndex]; 
-			
-			foreach (Building building in ship.Buildings)
+			foreach (Building_GravEngine engine in ship.GravEngines)
 			{
-				if (building is Building_ShipAirlock airlock && airlock.Outerdoor())
-					airlock.SetForbidden(true);
+				if (engine != null)
+				{
+					engine.AffectedByFacilities.Notify_ThingChanged();
+				}
 			}
+			VGECompat.CountGravEngines(); //docked ships are one ship with two of them
+		}
+		public static SpaceShipCache GetShipFromGrav(Building_GravEngine engine)
+		{
+			ShipMapComp mapComp = engine?.Map?.GetComponent<ShipMapComp>();
+			return mapComp?.ShipsOnMap.TryGetValue(mapComp.ShipIndexOnVec(engine.Position));
+		}
+		//launch, landing and docking at another map start with the gravship launch ritual, its outcome moves the ship
+		public static void BeginLaunchRitual(Building_ShipBridge bridge, bool arrive, bool hover = false)
+		{
+			if (arrive && bridge.TryGetComp<CompPilotConsole>()?.engine == null) //captured ships have no grav engine, the ritual needs one
+			{
+				ReplaceRitualOutcome.Arrive(bridge);
+				return;
+			}
+			if (bridge.TryGetComp<CompPilotConsole>() == null) //AI core or small pilot seat, the ritual is held at a pilot console of the same ship
+				bridge = bridge.Ship?.Bridges.FirstOrDefault(b => b.mannableComp != null && b.mannableComp.MannedNow && b.TryGetComp<CompPilotConsole>()?.engine != null) ?? bridge;
+			PreceptDef preceptDef = PreceptDefOf.GravshipLaunch;
+			if (bridge.def == EP_DefOf.VGE_PilotCockpit)
+				preceptDef = EP_DefOf.VGE_GravjumperLaunch;
+			else if (bridge.def == EP_DefOf.VGE_PilotBridge)
+				preceptDef = EP_DefOf.VGE_GravhulkLaunch;
+			FactionIdeosTracker ideos = Faction.OfPlayer.ideos;
+			if (!((ideos?.GetPrecept(preceptDef) ?? ideos?.GetPrecept(PreceptDefOf.GravshipLaunch)) is Precept_Ritual ritual))
+			{
+				Log.Error("SOS2: ".Colorize(Color.cyan) + "gravship launch ritual not found, ship can not be moved.");
+				return;
+			}
+			bridge.RitualArrive = arrive; //no flags yet, the window can be closed and other ships can move during the ritual
+			bridge.RitualHover = hover;
+			//not with ShowRitualBeginWindow, there Vanilla Gravship Expanded asks for a destination tile first
+			Find.WindowStack.Add(ritual.GetRitualBeginWindow(bridge));
+		}
+		public static void LaunchShip(Building core, bool hovering) //make new spacehome, move ship to it and transit to orbit
+		{
+			Map originMap = core.Map;
+			SpaceShipCache ship = ((Building_ShipBridge)core).Ship;
+			Building_GravEngine engine = ship?.GravEngine;
+			if (ship == null || engine == null)
+			{
+				Log.Error("SOS2: ".Colorize(Color.cyan) + core + " has no ship with a grav engine, ship can not be launched.");
+				return;
+			}
+			LaunchShipFlag = true;
+			HoverShipFlag = hovering;
+			ArriveShipFlag = false;
+			WorldComponent_GravshipController.DestroyTreesAroundSubstructure(originMap, engine.ValidSubstructure);
+			Find.World.renderer.wantedMode = WorldRenderMode.None;
+			Find.GravshipController.InitiateTakeoff(engine, PlanetTile.Invalid);
+			SoundDefOf.Gravship_Launch.PlayOneShotOnCamera();
+
+			IntVec3 size = originMap.Size;
+			ForbidOuterAirlocks(ship);
 
 			//spawn new WO and map
 			bool mapIsLarger = false;
@@ -2466,7 +2751,7 @@ namespace SaveOurShip2
 				mapIsLarger = true;
 			}
 			Log.Message($"Generating space map, size: { size }");
-			Map map = GeneratePlayerShipMap(size);
+			Map map = GeneratePlayerShipMap(size, false);
 			map.fogGrid.ClearAllFog();
 			var mapComp = map.GetComponent<ShipMapComp>();
 
@@ -2480,47 +2765,27 @@ namespace SaveOurShip2
 			else
 				mapComp.MoveToVec = adj;
 
-			//move
-			MoveShip(ShipCountdown.shipRoot, map, adj);
-			map.weatherManager.TransitionTo(ResourceBank.WeatherDefOf.OuterSpaceWeather);
-
 			//vars1
 			var mapParent = (WorldObjectOrbitingShip)map.Parent;
-            /*mapPar.drawPos = originMap.Parent.DrawPos;
-            mapPar.originDrawPos = originMap.Parent.DrawPos;
-            mapPar.targetDrawPos = mapPar.NominalPos;*/
-            Vector3 originPos = originMap.Tile.Layer.Origin + Find.WorldGrid.GetTileCenter(originMap.Tile);
-            // originMap.Parent.DrawPos;
-            Vector3 targetPos = map.Tile.Layer.Origin + Find.WorldGrid.GetTileCenter(map.Tile);
-            //map.Tile.Layer.GetTileCenter(map.Tile.tileId);
-            Log.Warning("Target pos for launch: " + targetPos);
-            WorldObjectMath.GetSphericalFromCartesian(targetPos, out float phi, out float theta, out float radius);
-
-            mapParent.Phi = phi;
+			Vector3 originPos = originMap.Tile.Layer.Origin + Find.WorldGrid.GetTileCenter(originMap.Tile);
+			Vector3 targetPos = map.Tile.Layer.Origin + Find.WorldGrid.GetTileCenter(map.Tile);
+			WorldObjectMath.GetSphericalFromCartesian(targetPos, out float phi, out float theta, out float radius);
+			mapParent.Phi = phi;
 			mapParent.Theta = theta;
 			mapParent.Radius = radius;
 			mapParent.OrbitSet();
-            mapParent.drawPos = originPos;
-            mapParent.originDrawPos = originPos;
-            mapParent.targetDrawPos = targetPos;
 
-            //map.Tile.Layer.GetTileCenter(map.Tile.tileId);
-            Log.Message("Target pos for launch: " + targetPos);
-            Log.Message("Launched to orbit with radius: " + mapParent.Radius.ToString("F2"));
-			Log.Message("Theta: " + theta);
-			Log.Message("Phi: " + phi);
-
+			mapParent.GetGroundSpacePos(originPos);
+			mapParent.drawPos = originPos;
+			mapParent.originDrawPos = originPos;
+			mapParent.targetDrawPos = hovering ? mapParent.hoverPos : mapParent.spacePos;
 			mapComp.Heading = 1;
-			mapComp.Altitude = altitudeLand; //startup altitude
 			mapComp.Takeoff = true;
-
-			//vars2
+			mapComp.Hovering = hovering;
 			mapComp.BurnTimer = Find.TickManager.TicksGame;
-			mapComp.PrevMap = originMap;
 			mapComp.PrevTile = originMap.Tile;
-			mapComp.EnginesOn = true;
-			mapComp.ShipMapState = ShipMapState.inTransit;
-			CameraJumper.TryJump(map.Center, map);
+			mapComp.StartTransit();
+			mapComp.Ship = ship; //placed on the map when the takeoff is over
 		}
 
 		// Transforms vector from initial position to final according to desired movement/rotation.
@@ -2547,19 +2812,20 @@ namespace SaveOurShip2
 			{
 				devMode = true;
 			}
+			Dictionary<Thing, bool> powerOn = new Dictionary<Thing, bool>();
+			Dictionary<Thing, Thing> connectParents = new Dictionary<Thing, Thing>();
+			List<RoomTemperatureVacuum> roomTemperatures = new List<RoomTemperatureVacuum>();
 			HashSet<Thing> toMoveShipParts = new HashSet<Thing>();
 			HashSet<Thing> toMoveBuildings = new HashSet<Thing>();
 			HashSet<Thing> toMoveThings = new HashSet<Thing>();
 			List<Thing> toDestroy = new List<Thing>();
 			List<Zone> zonesToCopy = new List<Zone>();
-			List<Room> roomsToTemp = new List<Room>();
 			List<IntVec3> fogToCopy = new List<IntVec3>();
-			List<Tuple<IntVec3, float>> posTemp = new List<Tuple<IntVec3, float>>();
 			// Points in sealed rooms to protect from Odyssey vacuum
-			List<IntVec3> sealedLocations = new List<IntVec3>();
 			List<Tuple<IntVec3, TerrainDef, ColorDef>> terrainToCopy = new List<Tuple<IntVec3, TerrainDef, ColorDef>>();
 			List<Tuple<IntVec3, RoofDef>> roofToCopy = new List<Tuple<IntVec3, RoofDef>>();
 			List<IntVec3> fireExplosions = new List<IntVec3>();
+			List<IntVec3> astroFireExplosions = new List<IntVec3>();
 			List<CompEngineTrail> nukeExplosions = new List<CompEngineTrail>();
 			List<Pawn> pawns = new List<Pawn>();
 			List<Plant> plants = new List<Plant>();
@@ -2571,13 +2837,14 @@ namespace SaveOurShip2
 			MoveShipFlag = true;
 			shipOriginMap = null;
 			Map sourceMap = core.Map;
-			bool sourceMapIsSpace = sourceMap.IsSpace();
+			bool sourceMapIsSpace = sourceMap.IsSOS2Space();
 			var sourceMapComp = sourceMap.GetComponent<ShipMapComp>();
 			bool playerMove = core.Faction == Faction.OfPlayer && sourceMapComp.ShipMapState != ShipMapState.inCombat;
 			int shipIndex = sourceMapComp.ShipIndexOnVec(core.Position);
 			if (shipIndex == -1)
 			{
 				Log.Error("SOS2: ".Colorize(Color.cyan) + sourceMap + " Ship move to map: ".Colorize(Color.red) + targetMap + " failed, no valid ship index found! Save, reload and report!".Colorize(Color.red));
+				MoveShipFlag = false;
 				return;
 			}
 			else if (devMode)
@@ -2591,10 +2858,36 @@ namespace SaveOurShip2
 			if (targetMap == null)
 				targetMap = core.Map;
 
-			bool targetMapIsSpace = targetMap.IsSpace();
+			bool targetMapIsSpace = targetMap.IsSOS2Space();
 			float weBeCrashing = 0;
 			var targetMapComp = targetMap.GetComponent<ShipMapComp>();
 			HashSet<IntVec3> targetArea = new HashSet<IntVec3>();
+
+			if (targetMapIsSpace && adjustment != IntVec3.Zero) //find adjacent ships, before anything is moved
+			{
+				HashSet<IntVec3> landingArea = new HashSet<IntVec3>();
+				foreach (IntVec3 pos in sourceArea)
+				{
+					landingArea.Add(TransformForShipMove(targetMap, pos, adjustment, rotb));
+				}
+				foreach (IntVec3 pos in landingArea)
+				{
+					foreach (IntVec3 vec in GenAdj.CellsAdjacentCardinal(pos, Rot4.North, new IntVec2(1, 1)).Where(v => !landingArea.Contains(v) && targetMapComp.MapShipCells.ContainsKey(v)))
+					{
+						int adjIndex = targetMapComp.ShipIndexOnVec(vec);
+						if (adjIndex == -1 || (targetMap == sourceMap && adjIndex == shipIndex)) //moved in the map, these cells get empty
+							continue;
+						//if non fac ship near, abort
+						if (targetMapComp.ShipsOnMap[adjIndex].Faction != ship.Faction)
+						{
+							Messages.Message(TranslatorFormattedStringExtensions.Translate("SoS.MoveFailFaction"), null, MessageTypeDefOf.NegativeEvent);
+							MoveShipFlag = false;
+							return;
+						}
+						shipIndexes.Add(adjIndex);
+					}
+				}
+			}
 
 			if (sourceMapComp.ShipMapState == ShipMapState.inCombat && sourceMapComp.Docked.Any()) //undock all in combat
 			{
@@ -2647,6 +2940,7 @@ namespace SaveOurShip2
 					throw;
 				}
 			}
+			HashSet<Room> hashSet = new HashSet<Room>();
 			foreach (IntVec3 pos in sourceArea)
 			{
 				IntVec3 adjustedPos = TransformForShipMove(targetMap, pos, adjustment, rotb);
@@ -2655,16 +2949,16 @@ namespace SaveOurShip2
 				sourceMapComp.MapShipCells.Remove(pos);
 				//store room temps
 				Room room = pos.GetRoom(sourceMap);
-				if (room != null && !roomsToTemp.Contains(room) && !ExposedToOutside(room))
+				if (room != null && hashSet.Add(room) && !room.ExposedToSpace)
 				{
-					roomsToTemp.Add(room);
-					float temp = room.Temperature;
-					posTemp.Add(new Tuple<IntVec3, float>(adjustedPos, temp));
-					if (!ExposedToOutside(room))
+					roomTemperatures.Add(new RoomTemperatureVacuum
 					{
-						sealedLocations.Add(adjustedPos);
-					}
+						roomCell = adjustedPos,
+						temperature = room.Temperature,
+						vacuum = room.Vacuum
+					});
 				}
+
 				//add to target area and ship
 				targetArea.Add(adjustedPos);
 				//zonesToDestroy.Add(targetMap.zoneManager.ZoneAt(adjustedPos));
@@ -2724,6 +3018,16 @@ namespace SaveOurShip2
 							toMoveShipParts.Add(t);
 						else
 							toMoveBuildings.Add(t);
+
+						if (!powerOn.ContainsKey(t) && t.TryGetComp(out CompPowerTrader comp))
+						{
+							powerOn.Add(t, comp.PowerOn);
+						}
+						if (!connectParents.ContainsKey(t) && t.TryGetComp(out CompPower comp2))
+						{
+							connectParents.Add(t, comp2.connectParent?.parent);
+						}
+
 					}
 					else
 					{
@@ -2752,11 +3056,11 @@ namespace SaveOurShip2
 					}
 					//p.CurJob.Clear();
 				}
-				foreach(Plant plant in plants)
+				foreach (Plant plant in plants)
                 {
 					try
 					{
-						if(plant.Spawned)
+						if (plant.Spawned)
 							plant.DeSpawn();
 					}
 					catch (Exception e)
@@ -2774,14 +3078,20 @@ namespace SaveOurShip2
 				ColorDef sourceColor = sourceMap.terrainGrid.ColorAt(pos);
 				if (sourceTerrain.layerable)
 				{
+					TerrainDef sourceFoundation = sourceMap.terrainGrid.FoundationAt(pos);
+					if (sourceFoundation != null && sourceFoundation != sourceTerrain) //floor on top of substructure
+						terrainToCopy.Add(new Tuple<IntVec3, TerrainDef, ColorDef>(adjustedPos, sourceFoundation, null));
 					terrainToCopy.Add(new Tuple<IntVec3, TerrainDef, ColorDef>(adjustedPos, sourceTerrain, sourceColor));
 
-					sourceMap.terrainGrid.RemoveTopLayer(pos, false);
+					while (sourceMap.terrainGrid.CanRemoveTopLayerAt(pos) || sourceMap.terrainGrid.CanRemoveFoundationAt(pos))
+					{
+						sourceMap.terrainGrid.RemoveTopLayer(pos, false);
+					}
 				}
 				else if (includeRock && IsRock(sourceTerrain))
 				{
 					terrainToCopy.Add(new Tuple<IntVec3, TerrainDef, ColorDef>(adjustedPos, sourceTerrain, sourceColor));
-					sourceMap.terrainGrid.SetTerrain(pos, ResourceBank.TerrainDefOf.EmptySpace);
+					sourceMap.terrainGrid.SetTerrain(pos, TerrainDefOf.Space);
 				}
 				if (pos.Fogged(sourceMap))
 				{
@@ -2808,14 +3118,28 @@ namespace SaveOurShip2
 			{
 				if (targetMapIsSpace && !sourceMapIsSpace)
 				{
-					if (engine.parent.Rotation.AsByte == 0)
-						fireExplosions.Add(engine.parent.Position + new IntVec3(0, 0, -3));
-					else if (engine.parent.Rotation.AsByte == 1)
-						fireExplosions.Add(engine.parent.Position + new IntVec3(-3, 0, 0));
-					else if (engine.parent.Rotation.AsByte == 2)
-						fireExplosions.Add(engine.parent.Position + new IntVec3(0, 0, 3));
+					if (engine.refuelComp?.Props.fuelFilter.Allows(EP_DefOf.VGE_Astrofuel) ?? false)
+					{
+						if (engine.parent.Rotation.AsByte == 0)
+							astroFireExplosions.Add(engine.parent.Position + new IntVec3(0, 0, -3));
+						else if (engine.parent.Rotation.AsByte == 1)
+							astroFireExplosions.Add(engine.parent.Position + new IntVec3(-3, 0, 0));
+						else if (engine.parent.Rotation.AsByte == 2)
+							astroFireExplosions.Add(engine.parent.Position + new IntVec3(0, 0, 3));
+						else
+							astroFireExplosions.Add(engine.parent.Position + new IntVec3(3, 0, 0));
+					}
 					else
-						fireExplosions.Add(engine.parent.Position + new IntVec3(3, 0, 0));
+					{
+						if (engine.parent.Rotation.AsByte == 0)
+							fireExplosions.Add(engine.parent.Position + new IntVec3(0, 0, -3));
+						else if (engine.parent.Rotation.AsByte == 1)
+							fireExplosions.Add(engine.parent.Position + new IntVec3(-3, 0, 0));
+						else if (engine.parent.Rotation.AsByte == 2)
+							fireExplosions.Add(engine.parent.Position + new IntVec3(0, 0, 3));
+						else
+							fireExplosions.Add(engine.parent.Position + new IntVec3(3, 0, 0));
+					}
 				}
 			}
 			if (!targetMapIsSpace)
@@ -2841,23 +3165,6 @@ namespace SaveOurShip2
 							if (!toDestroy.Contains(t))
 								toDestroy.Add(t);
 						}
-					}
-				}
-			}
-			if (targetMap.IsSpace() && adjustment != IntVec3.Zero) //find adjacent ships
-			{
-				foreach (IntVec3 pos in targetArea)
-				{
-					foreach (IntVec3 vec in GenAdj.CellsAdjacentCardinal(pos, Rot4.North, new IntVec2(1, 1)).Where(v => !targetArea.Contains(v) && targetMapComp.MapShipCells.ContainsKey(v)))
-					{
-						var adjShip = targetMapComp.ShipsOnMap[targetMapComp.ShipIndexOnVec(vec)];
-						//if non fac ship near, abort
-						if (adjShip.Faction != ship.Faction)
-						{
-							Messages.Message(TranslatorFormattedStringExtensions.Translate("SoS.MoveFailFaction"), null, MessageTypeDefOf.NegativeEvent);
-							return;
-						}
-						shipIndexes.Add(targetMapComp.MapShipCells[vec].Item1);
 					}
 				}
 			}
@@ -3076,23 +3383,7 @@ namespace SaveOurShip2
 			if (core is Building_ShipBridge && playerMove)
 			{
 				float fuelNeeded = ship.MassActual;
-				float fuelStored = 0f;
-				foreach (CompEngineTrail engine in engines)
-				{
-					fuelStored += engine.refuelComp.Fuel;
-					if (engine.PodFueled)
-					{
-						fuelStored += engine.refuelComp.Fuel;
-						/*if (ModsConfig.BiotechActive && !sourceMapIsSpace)
-						{
-							foreach (IntVec3 v in engine.ExhaustArea)
-							{
-								if (Rand.Chance(0.8f))
-									v.Pollute(sourceMap, true);
-							}
-						}*/
-					}
-				}
+				float fuelStored = SpaceShipCache.FuelStored(engines, new List<PipeNet>());
 				if (sourceMapIsSpace)
 				{
 					if (targetMapIsSpace) //space map
@@ -3115,8 +3406,7 @@ namespace SaveOurShip2
 				{
 					fuelNeeded = ship.MassTakeoff * (pctFuelTakeoff - pctFuelTakeoffPerOptimizer * ship.EffectiveFuelOptimizerCount);
 				}
-				foreach(CompEngineTrail engine in engines)
-					engine.refuelComp.ConsumeFuel(fuelNeeded * engine.refuelComp.Fuel / fuelStored);
+				SpaceShipCache.ConsumeFuel(engines, fuelNeeded);
 				if (devMode)
 					watch.Record("takeoffEffects");
 			}
@@ -3166,6 +3456,8 @@ namespace SaveOurShip2
 					var targetTile = targetMap.terrainGrid.TerrainAt(tup.Item1);
 					if (!targetTile.layerable || IsHull(targetTile))
 					{
+						//substructure is already there when the part on it has set it
+						if (!tup.Item2.isFoundation || (targetMap.terrainGrid.FoundationAt(tup.Item1) != tup.Item2 && targetMap.terrainGrid.UnderTerrainAt(tup.Item1) == null))
 						targetMap.terrainGrid.SetTerrain(tup.Item1, tup.Item2);
 						targetMap.terrainGrid.SetTerrainColor(tup.Item1, tup.Item3);
 					}
@@ -3174,7 +3466,7 @@ namespace SaveOurShip2
 				{
 					foreach (IntVec3 pos in sourceArea)
 					{
-						sourceMap.terrainGrid.SetTerrain(pos, ResourceBank.TerrainDefOf.EmptySpace);
+						sourceMap.terrainGrid.SetTerrain(pos, TerrainDefOf.Space);
 					}
 				}
 			}
@@ -3182,16 +3474,23 @@ namespace SaveOurShip2
 			{
 				Log.Warning("" + e);
 			}
-			foreach(Plant plant in plants)
+			foreach (Plant plant in plants)
             {
 				ReSpawnThingOnMap(plant, targetMap, adjustment, rotb, fac);
+			}
+			//consoles and thrusters only link to a grav engine on the same substructure, that is not there before the terrain
+			foreach (SpaceShipCache targetShip in targetMapComp.ShipsOnMap.Values)
+			{
+				foreach (Building_GravEngine engine in targetShip.GravEngines)
+					engine.ForceSubstructureDirty();
+				RelinkAllFacilities(targetShip);
 			}
 			if (devMode)
 				watch.Record("moveTerrain");
 			//move fog
 			foreach (IntVec3 pos in fogToCopy)
 			{
-				targetMap.fogGrid.fogGrid.Set(targetMap.cellIndices.CellToIndex(pos), value:true);
+				targetMap.fogGrid.fogGrid.Set(targetMap.cellIndices.CellToIndex(pos), value: true);
 				targetMap.mapDrawer.MapMeshDirty(pos, (ulong)MapMeshFlagDefOf.FogOfWar);// | (ulong)MapMeshFlagDefOf.Things);
 			}
 
@@ -3204,28 +3503,11 @@ namespace SaveOurShip2
 				watch.Record("moveRoof");
 			
 			//restore temp in ship
-			foreach (Tuple<IntVec3, float> t in posTemp)
-			{
-				Room room = t.Item1.GetRoom(targetMap);
-				room.Temperature = t.Item2;
-			}
-
-			if (targetMap.Biome.inVacuum)
-            {
-				foreach(IntVec3 vec in sealedLocations)
-				{
-					Room room = vec.GetRoom(targetMap);
-					room.Vacuum = 0f;
-                }
-            }
+			ApplyTemperatureVacuumFromBase(RoomTemperatures(roomTemperatures), targetMap);
 
 			//landing - remove space map if no pawns or cores
-			if (!targetMapIsSpace && !sourceMap.spawnedThings.Any((Thing t) => (t is Pawn || (t is Building_ShipBridge b && b.mannableComp == null)) && !t.Destroyed))
-			{
-				WorldObject oldParent = sourceMap.Parent;
-				Current.Game.DeinitAndRemoveMap(sourceMap, false);
-				Find.World.worldObjects.Remove(oldParent);
-			}
+			if (!targetMapIsSpace)
+				RemoveSpaceMapIfEmpty(sourceMap);
 
 			//takeoff - explosions
 			if (!sourceMapIsSpace)
@@ -3233,6 +3515,10 @@ namespace SaveOurShip2
 				foreach (IntVec3 pos in fireExplosions)
 				{
 					GenExplosion.DoExplosion(pos, sourceMap, 3.9f, DamageDefOf.Flame, null);
+				}
+				foreach (IntVec3 pos in astroFireExplosions)
+				{
+					GenExplosion.DoExplosion(pos, sourceMap, 3.9f, EP_DefOf.VGE_AstrofireDamage, null);
 				}
 			}
 
@@ -3244,14 +3530,11 @@ namespace SaveOurShip2
 					AddPawnToLord(targetMap, p);
 
 				//power
-				ship.ForceRePower = 2;
 				sourceMap.powerNetManager.UpdatePowerNetsAndConnections_First();
 			}
-			else
-			{
-				ship.ForceRePower = 1;
-			}
 			targetMap.powerNetManager.UpdatePowerNetsAndConnections_First();
+
+			PowerBuildings(connectParents, powerOn);
 
 			//crash damage
 			if (!targetMapIsSpace)
@@ -3298,6 +3581,183 @@ namespace SaveOurShip2
 			}
 		}
 		
+		//a ship was picked up and waits for its landing place, or a cutscene runs. There can be only one gravship at a time, the next one would replace it
+		public static bool ShipOnItsWay => WorldComponent_GravshipController.CutsceneInProgress || Find.GravshipController.LandingAreaConfirmationInProgress;
+		public static bool OtherShipOnItsWay()
+		{
+			if (!ShipOnItsWay)
+				return false;
+			Messages.Message("MessageConfirmLandingAreaFirst".Translate(), MessageTypeDefOf.RejectInput, false);
+			return true;
+		}
+		//nobody should go for a walk outside while the ship flies
+		public static void ForbidOuterAirlocks(SpaceShipCache ship)
+		{
+			foreach (Building building in ship.Buildings)
+			{
+				if (building is Building_ShipAirlock airlock && airlock.Outerdoor())
+				{
+					airlock.SetForbidden(true);
+					if (airlock.Open)
+						airlock.DoorTryClose(); //an open door lets half of the air out in space
+				}
+			}
+		}
+		public static void ResetMoveFlags()
+		{
+			MoveShipFlag = false;
+			LaunchShipFlag = false;
+			ArriveShipFlag = false;
+			HoverShipFlag = false;
+		}
+		//moves the ship as a gravship, vec is the shift of the ship like in MoveShip
+		public static void PlaceShip(SpaceShipCache ship, Map targetMap, IntVec3 vec)
+		{
+			if (ship == null)
+			{
+				Log.Error("SOS2: ".Colorize(Color.cyan) + "no ship to place.");
+				return;
+			}
+			WorldComponent_GravshipController controller = Find.GravshipController;
+			//launched ships are on the world, all others are still on their map
+			Gravship gravship = Find.WorldObjects.AllWorldObjects.OfType<Gravship>().FirstOrDefault(g => !g.destinationTile.Valid && ship.GravEngines.Contains(g.Engine));
+			bool launched = gravship != null;
+			MoveShipFlag = true;
+			shipOriginMap = null;
+			if (launched)
+				Find.WorldObjects.Remove(gravship);
+			else
+				gravship = PickUpShip(ship);
+			if (gravship == null) //no engine and no place for a temporary one
+			{
+				MoveShip(ship.Core ?? ship.Parts.FirstOrDefault(), targetMap, vec, null, 0);
+				return;
+			}
+			controller.PlaceGravship(gravship, gravship.originalPosition + vec, targetMap);
+			LandingEnded(controller, gravship, targetMap, launched);
+		}
+		//moves the ship as a gravship, the player picks the place with the landing marker
+		public static void PlaceShipWithMarker(SpaceShipCache ship, Map targetMap)
+		{
+			if (ship == null)
+			{
+				Log.Error("SOS2: ".Colorize(Color.cyan) + "no ship to place.");
+				return;
+			}
+			if (OtherShipOnItsWay())
+				return;
+			Map sourceMap = ship.Map;
+			bool sameMap = sourceMap == targetMap;
+			MoveShipFlag = true;
+			ArriveShipFlag = !sameMap;
+			HoverShipFlag = false;
+			shipOriginMap = null;
+			Gravship gravship = PickUpShip(ship);
+			if (gravship == null)
+			{
+				Log.Error("SOS2: ".Colorize(Color.cyan) + ship.Name + " has no grav engine and no place for a temporary one, it can not be moved.");
+				ResetMoveFlags();
+				return;
+			}
+			Building_GravEngine engine = gravship.Engine;
+			if (sameMap || sourceMap.GetComponent<ShipMapComp>().Crashing)
+				engine.launchInfo = new LaunchInfo();
+			else if (engine.launchInfo == null)
+				engine.launchInfo = new LaunchInfo { quality = 0.05f };
+			VGECompat.SetLaunchSource(engine.launchInfo, sourceMap.Tile);
+			gravship.Tile = new PlanetTile(0);
+			gravship.destinationTile = targetMap.Tile;
+			SkipLandingCutscene = sameMap;
+
+			//same as GravshipUtility.ArriveExistingMap, that one looks for the map by its tile but there can be more than one space map on a tile
+			WorldComponent_GravshipController controller = Find.GravshipController;
+			controller.landingMap = targetMap;
+			GravshipLandingMarker marker = (GravshipLandingMarker)ThingMaker.MakeThing(ThingDefOf.GravshipLandingMarker);
+			marker.gravship = gravship;
+			marker.CacheCells();
+			controller.Notify_LandingAreaConfirmationStarted(marker);
+			LongEventHandler.ExecuteWhenFinished(delegate
+			{
+				if (Prefs.PauseOnLoad)
+					Find.TickManager.CurTimeSpeed = TimeSpeed.Paused;
+				if (!sameMap)
+					CameraJumper.TryJump(targetMap.Center, targetMap, CameraJumper.MovementMode.Cut);
+				Find.DesignatorManager.Select(controller.MoveDesignator());
+			});
+		}
+		//the player does not want to land, the ship goes back to its old place
+		public static void ReturnShip(Gravship gravship, Map map)
+		{
+			WorldComponent_GravshipController controller = Find.GravshipController;
+			Find.DesignatorManager.Deselect();
+			controller.landingMarker?.Destroy();
+			controller.landingMarker = null;
+			controller.landingMap = null;
+			SkipLandingCutscene = false;
+			LongEventHandler.QueueLongEvent(delegate
+			{
+				gravship.Rotation = Rot4.North;
+				controller.PlaceGravship(gravship, gravship.originalPosition, map);
+				LandingEnded(controller, gravship, map, false);
+			}, "PreparingForLanding", false, null);
+		}
+		private static Gravship PickUpShip(SpaceShipCache ship)
+		{
+			Building_GravEngine engine = ship.GravEngine;
+			if (engine == null)
+			{
+				Building plating = ship.Parts.FirstOrDefault(p => p.TryGetComp<CompShipCachePart>().Props.isPlating);
+				if (plating == null)
+					return null;
+				engine = (Building_GravEngine)ThingMaker.MakeThing(ResourceBank.ThingDefOf.TempGravEngine);
+				engine.SetFactionDirect(ship.Faction);
+				GenSpawn.Spawn(engine, plating.Position, ship.Map);
+			}
+			Map map = ship.Map;
+			try
+			{
+				Gravship gravship = Find.GravshipController.RemoveGravshipFromMap(engine);
+				map.powerNetManager.UpdatePowerNetsAndConnections_First(); //the old map does this later, it would cut the parts from their nets in the new place
+				return gravship;
+			}
+			catch
+			{
+				ResetMoveFlags(); //they would stay on until a game is loaded
+				throw;
+			}
+		}
+		//same as after the landing cutscene, for a ship that is placed without it
+		private static void LandingEnded(WorldComponent_GravshipController controller, Gravship gravship, Map map, bool outcome)
+		{
+			LaunchInfo info = gravship.Engine.launchInfo;
+			if (outcome && info != null && info.doNegativeOutcome)
+			{
+				info.doNegativeOutcome = false; //the landing can use the same info again
+				if (DefDatabase<LandingOutcomeDef>.AllDefsListForReading.Where(d => VGECompat.CanHappen(d, gravship)).TryRandomElementByWeight(d => d.weight, out LandingOutcomeDef mishap))
+					mishap.Worker.ApplyOutcome(gravship);
+			}
+
+			controller.terrainCapture = null;
+			controller.gravship = null;
+			Current.Game.Gravship = null;
+			Find.TickManager.CurTimeSpeed = TimeSpeed.Normal;
+			controller.terrainCurtainIndoorMask = null;
+			controller.terrainCurtainShadowMask = null;
+			controller.map = null;
+			controller.moveDesignator = null;
+			Find.Scenario.PostGravshipLanded(map);
+		}
+		//removes a space map after a landing if no ships, pawns or AI cores are left on it
+		public static void RemoveSpaceMapIfEmpty(Map map)
+		{
+			if (map == null || map.GetComponent<ShipMapComp>().ShipsOnMap.Values.Any(s => !s.IsWreck) || map.PlayerPawnsForStoryteller.Any())
+				return;
+			if (map.spawnedThings.Any((Thing t) => (t is Pawn || (t is Building_ShipBridge b && b.mannableComp == null)) && !t.Destroyed))
+				return;
+			WorldObject parent = map.Parent;
+			Current.Game.DeinitAndRemoveMap(map, false);
+			Find.World.worldObjects.Remove(parent);
+		}
 		private static void ReSpawnThingOnMap(Thing spawnThing, Map targetMap, IntVec3 adjustment, int rotb, Faction fac = null)
 		{
 			if (spawnThing.Destroyed)
@@ -3468,6 +3928,12 @@ namespace SaveOurShip2
 					}
 				}
 
+				TerrainDef sourceFoundation = map.terrainGrid.FoundationAt(pos);
+				if (sourceFoundation != null && sourceFoundation == ResourceBank.TerrainDefOf.VGE_GravshipSubarmor) //any other floor of a hull tile comes back with the tile
+				{
+					terrainPos.Add(pos);
+					terrainDefs.Add(sourceFoundation);
+				}
 				var sourceTerrain = map.terrainGrid.TerrainAt(pos);
 				if (sourceTerrain.layerable && !IsHull(sourceTerrain))
 				{
@@ -3602,6 +4068,7 @@ namespace SaveOurShip2
 
 		public static void SaveShipToFile(Building_ShipBridge core)
 		{
+			SaveShipFlag = false;
 			Map map = core.Map;
 			var mapComp = map.GetComponent<ShipMapComp>();
 			var ship = mapComp.ShipsOnMap[core.ShipIndex];
@@ -3641,6 +4108,17 @@ namespace SaveOurShip2
 			Find.WindowStack.Add(dialog_NodeTree);
 		}
 
+		//parts of the ship outside of the grav field are not picked up
+		public static void GravFieldWarning(Action action, SpaceShipCache ship)
+		{
+			Building_GravEngine engine = ship.GravEngine;
+			int leftBehind = engine == null ? 0 : ship.Area.Count(cell => (ship.Map.terrainGrid.FoundationAt(cell)?.IsSubstructure ?? false) && !engine.ValidSubstructureAt(cell));
+			if (leftBehind == 0)
+				action.Invoke();
+			else
+				Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(TranslatorFormattedStringExtensions.Translate("SoS.GravFieldWarning", engine.ValidSubstructure.Count, leftBehind), action, true));
+		}
+
 		public static void UnDockWarning(Action action, ShipMapComp mapComp, int index)
         {
 			if (mapComp.ShipsOnMap.ContainsKey(index) && mapComp.Docked.Any(airlock => mapComp.ShipsOnMap[index].Area.Contains(airlock.Position)))
@@ -3668,8 +4146,6 @@ namespace SaveOurShip2
 
 		public static void TravelEffects(Building_ShipBridge bridge)
 		{
-			WorldComp.renderedThatAlready = false;
-
 			float EnergyCost = 100000;
 			foreach (CompPowerBattery capacitor in bridge.PowerComp.PowerNet.batteryComps)
 			{
@@ -3734,6 +4210,8 @@ namespace SaveOurShip2
 					{
 						CompRefuelable refuelable = t.TryGetComp<CompRefuelable>();
 						refuelable?.ConsumeFuel(refuelable.Fuel); //To avoid CompRefuelable.PostDestroy
+						CompResourceStorage compRS = t.TryGetComp<CompResourceStorage>();
+						compRS?.DrawResource(compRS.AmountStored);
 						t.Destroy(DestroyMode.Vanish);
 					}
 				}
@@ -3744,7 +4222,11 @@ namespace SaveOurShip2
 			}
 			foreach (IntVec3 pos in area)
 			{
-				map.terrainGrid.SetTerrain(pos, ResourceBank.TerrainDefOf.EmptySpace);
+				while (map.terrainGrid.CanRemoveTopLayerAt(pos) || map.terrainGrid.CanRemoveFoundationAt(pos))
+				{
+					map.terrainGrid.RemoveTopLayer(pos, false);
+				}
+				map.terrainGrid.SetTerrain(pos, TerrainDefOf.Space);
 				map.roofGrid.SetRoof(pos, null);
 			}
 			MoveShipFlag = false;
@@ -3804,7 +4286,6 @@ namespace SaveOurShip2
 		{
 			return pawn.health.hediffSet.GetFirstHediff<HediffPawnIsHologram>() != null;
 		}
-		public static float SpaceTemperature = -100f;
 		public static bool ExposedToOutside(Room room)
 		{
 			return room == null || room.OpenRoofCount > 0 || room.TouchesMapEdge;

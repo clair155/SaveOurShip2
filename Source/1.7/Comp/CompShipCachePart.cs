@@ -73,6 +73,11 @@ namespace SaveOurShip2
 			}
 		}
 
+		//walls of the ancient and enemy gravships of VGE chapter 2 stay as they are, they are no part of a SOS2 ship
+		public static bool SpawningForeignShip = false;
+		private bool offShip;
+		public bool OffShip => offShip;
+
 		public HashSet<IntVec3> cellsUnder;
 		Map map;
 		public ShipMapComp mapComp;
@@ -88,6 +93,9 @@ namespace SaveOurShip2
 				return (CompProps_ShipCachePart)props;
 			}
 		}
+		//moved with the ship or replaced in bulk - cache, floor and roof are done by the code that does it
+		//things in the way of a landing gravship are not moved, they leave their own ship like any destroyed part
+		private bool MovedInBulk => ShipInteriorMod2.MovedInBulk(parent);
 		public override string CompInspectStringExtra()
 		{
 			// AI cores were allowed to be minified. And while minified they are not fully functional shop parts.
@@ -119,6 +127,11 @@ namespace SaveOurShip2
 			}
 			return stringBuilder.ToString();
 		}
+		public override void PostExposeData()
+		{
+			base.PostExposeData();
+			Scribe_Values.Look(ref offShip, "offShip", false);
+		}
 		public override void PostSpawnSetup(bool respawningAfterLoad)
 		{
 			base.PostSpawnSetup(respawningAfterLoad);
@@ -130,7 +143,7 @@ namespace SaveOurShip2
 
 			if (!parent.def.building.shipPart) //add other parts
 			{
-				if (mapComp.CacheOff || ShipInteriorMod2.MoveShipFlag)
+				if (mapComp.CacheOff || MovedInBulk)
 					return;
 				foreach (IntVec3 vec in cellsUnder) //if any part spawned on ship
 				{
@@ -144,7 +157,11 @@ namespace SaveOurShip2
 				return;
 			}
 			//proper parts
-			isTile = parent.def == ResourceBank.ThingDefOf.ShipHullTile;
+			bool deckShotAway = respawningAfterLoad && offShip && cellsUnder.All(v => map.terrainGrid.FoundationAt(v) == null);
+			offShip = !Props.HasOwnFloor && !MovedInBulk && (SpawningForeignShip || deckShotAway || cellsUnder.Any(v => ShipInteriorMod2.IsForeignDeck(map.terrainGrid.FoundationAt(v))));
+			if (offShip)
+				return;
+			isTile = parent.def == ResourceBank.ThingDefOf.ShipHullTile || parent.def == ResourceBank.ThingDefOf.ScaffoldTile;
 			isMechTile = parent.def == ResourceBank.ThingDefOf.ShipHullTileMech;
 			isArchoTile = parent.def == ResourceBank.ThingDefOf.ShipHullTileArchotech;
 			isFoamTile = parent.def == ResourceBank.ThingDefOf.ShipHullfoamTile;
@@ -152,7 +169,7 @@ namespace SaveOurShip2
 			isAnyTile = isTile || isMechTile || isArchoTile || isFoamTile || isWreckTile;
 			if (!respawningAfterLoad && Props.AnyPart)
 			{
-				if (!ShipInteriorMod2.MoveShipFlag)
+				if (!MovedInBulk)
 				{
 					foreach (IntVec3 v in cellsUnder) //clear floor on construction
 					{
@@ -164,16 +181,16 @@ namespace SaveOurShip2
 					SetShipTerrain(v);
 				}
 			}
-			if (ShipInteriorMod2.MoveShipFlag) //MoveShip - cache is off, dont make roof or floor
+			if (MovedInBulk) //MoveShip - cache is off, dont make roof or floor
 			{
 				return;
 			}
-			if (Props.roof)
+			if (Props.roof && !respawningAfterLoad)
 			{
 				foreach (IntVec3 pos in cellsUnder) //set roof
 				{
 					var oldRoof = map.roofGrid.RoofAt(pos);
-					if (!ShipInteriorMod2.IsRoofDefAirtight(oldRoof) && Props.hermetic)
+					if (!ShipInteriorMod2.IsRoofDefAirtight(oldRoof))
 						map.roofGrid.SetRoof(pos, ResourceBank.RoofDefOf.RoofShip);
 					else
 						map.roofGrid.SetRoof(pos, RoofDefOf.RoofConstructed);
@@ -229,12 +246,12 @@ namespace SaveOurShip2
 		public void PreDeSpawn(DestroyMode mode) //called in building.destroy, before comps get removed
 		{
 			//Log.Warning("despawn " + parent);
-			if (ShipInteriorMod2.MoveShipFlag) //disable on moveship, detach destruction
+			if (MovedInBulk || OffShip) //disable on moveship, detach destruction
 				return;
 
 			if (!parent.def.building.shipPart) //remove other parts
 			{
-				if (mapComp.CacheOff || ShipInteriorMod2.MoveShipFlag)
+				if (mapComp.CacheOff)
 					return;
 				foreach (IntVec3 vec in cellsUnder) //if any part was on ship remove it from cache
 				{
@@ -347,40 +364,51 @@ namespace SaveOurShip2
 		public override void PostDeSpawn(Map map, DestroyMode mode = DestroyMode.Vanish) //proper parts only - terrain, roof removal, foam replacers
 		{
 			base.PostDeSpawn(map, mode);
-			if (!Props.AnyPart && !Props.isCorner)
+			if (OffShip || (!Props.AnyPart && !Props.isCorner))
 				return;
 
+			bool moved = MovedInBulk;
 			foreach (IntVec3 pos in cellsUnder)
 			{
-				bool stillHasTile = false;
-				foreach(Thing t in pos.GetThingList(map))
+				//the last part takes the floor along, under any other part the floor would come back at once
+				if (!pos.GetThingList(map).Any(t => t.TryGetComp<CompShipCachePart>()?.Props.AnyPart ?? false))
 				{
-					var shipComp = t.TryGetComp<CompShipCachePart>();
-					if (shipComp != null && (shipComp.Props.isPlating || shipComp.Props.isHardpoint))
+					if (moved)
 					{
-						stillHasTile = true;
-						break;
+						map.terrainGrid.RemoveTopLayer(pos, false);
 					}
-				}
-				if (!stillHasTile)
-				{
-					TerrainDef manualTerrain = map.terrainGrid.TerrainAt(pos); //RimWorld freaks out about regions if we don't do the leavings manually
-					map.terrainGrid.RemoveTopLayer(pos, false);
-					List<ThingDefCountClass> list = manualTerrain.CostListAdjusted(null);
-					for (int i = 0; i < list.Count; i++)
+					else
 					{
-						ThingDefCountClass thingDefCountClass = list[i];
-						int num = GenMath.RoundRandom((float)thingDefCountClass.count * manualTerrain.resourcesFractionWhenDeconstructed);
-						if (num > 0)
+						TerrainDef manualTerrain = map.terrainGrid.TerrainAt(pos); //RimWorld freaks out about regions if we don't do the leavings manually
+						TerrainDef foundation = map.terrainGrid.FoundationAt(pos);
+						for (int i = 0; i < 3 && (map.terrainGrid.CanRemoveTopLayerAt(pos) || map.terrainGrid.CanRemoveFoundationAt(pos)); i++) //temporary terrain, floor, foundation
 						{
-							Thing thing = ThingMaker.MakeThing(thingDefCountClass.thingDef);
-							thing.stackCount = num;
-							//Log.Message(string.Format("Spawning wrecks {0} at {1}", thing.def.defName, pos));
-							GenPlace.TryPlaceThing(thing, pos, map, ThingPlaceMode.Near);
+							map.terrainGrid.RemoveTopLayer(pos, false);
 						}
+						if (!manualTerrain.isFoundation) //cost of substructure is paid by the tile
+							DoLeavings(manualTerrain, pos, map);
+						if (mode == DestroyMode.Deconstruct && foundation != null && foundation == ResourceBank.TerrainDefOf.VGE_GravshipSubarmor)
+							DoLeavings(foundation, pos, map);
 					}
 					if (Props.roof)
 						map.roofGrid.SetRoof(pos, null);
+				}
+			}
+		}
+
+		private static void DoLeavings(TerrainDef terrain, IntVec3 pos, Map map)
+		{
+			List<ThingDefCountClass> list = terrain.CostListAdjusted(null);
+			for (int i = 0; i < list.Count; i++)
+			{
+				ThingDefCountClass thingDefCountClass = list[i];
+				int num = GenMath.RoundRandom((float)thingDefCountClass.count * terrain.resourcesFractionWhenDeconstructed);
+				if (num > 0)
+				{
+					Thing thing = ThingMaker.MakeThing(thingDefCountClass.thingDef);
+					thing.stackCount = num;
+					//Log.Message(string.Format("Spawning wrecks {0} at {1}", thing.def.defName, pos));
+					GenPlace.TryPlaceThing(thing, pos, map, ThingPlaceMode.Near);
 				}
 			}
 		}
@@ -431,10 +459,20 @@ namespace SaveOurShip2
 			if (CachedRoofMaterial != null)
 				Graphics.DrawMesh(roofedGraphicTileFoam.MeshAt(parent.Rotation), new Vector3(parent.DrawPos.x, Altitudes.AltitudeFor(AltitudeLayer.MoteOverhead), parent.DrawPos.z), Quaternion.identity, CachedRoofMaterial, 0);
 		}
+		public override void PostPreApplyDamage(ref DamageInfo dinfo, out bool absorbed)
+		{
+			//subarmor (VGE chapter 2) can not be destroyed, so the hull tile on it can not be destroyed either
+			absorbed = isAnyTile && ResourceBank.TerrainDefOf.VGE_GravshipSubarmor != null && parent.Spawned && parent.Map.terrainGrid.FoundationAt(parent.Position) == ResourceBank.TerrainDefOf.VGE_GravshipSubarmor;
+		}
 		public virtual void SetShipTerrain(IntVec3 v)
 		{
 			if (!map.terrainGrid.TerrainAt(v).layerable)
 			{
+				//any ship floor is substructure so the ship can be moved as a gravship, special hull has its own floor on top
+				if (parent.def == ResourceBank.ThingDefOf.ScaffoldTile)
+					map.terrainGrid.SetFoundation(v, ResourceBank.TerrainDefOf.VGE_GravshipSubscaffold);
+				else
+					map.terrainGrid.SetFoundation(v, TerrainDefOf.Substructure);
 				if (Props.archotech)
 					map.terrainGrid.SetTerrain(v, ResourceBank.TerrainDefOf.FakeFloorInsideShipArchotech);
 				else if (Props.mechanoid)
@@ -443,13 +481,12 @@ namespace SaveOurShip2
 					map.terrainGrid.SetTerrain(v, ResourceBank.TerrainDefOf.FakeFloorInsideShipFoam);
 				else if (Props.wreckage)
 					map.terrainGrid.SetTerrain(v, ResourceBank.TerrainDefOf.ShipWreckageTerrain);
-				else
-					map.terrainGrid.SetTerrain(v, ResourceBank.TerrainDefOf.FakeFloorInsideShip);
 			}
 		}
 		public virtual void RemoveOtherTerrain(IntVec3 v)
 		{
-			if (map.terrainGrid.TerrainAt(v).layerable && map.terrainGrid.TerrainAt(v) != ResourceBank.TerrainDefOf.FakeFloorInsideShipArchotech && map.terrainGrid.TerrainAt(v) != ResourceBank.TerrainDefOf.FakeFloorInsideShipMech && map.terrainGrid.TerrainAt(v) != ResourceBank.TerrainDefOf.FakeFloorInsideShipFoam && map.terrainGrid.TerrainAt(v) != ResourceBank.TerrainDefOf.ShipWreckageTerrain && map.terrainGrid.TerrainAt(v) != ResourceBank.TerrainDefOf.FakeFloorInsideShip)
+			TerrainDef terrain = map.terrainGrid.TerrainAt(v);
+			if (terrain.layerable && !ShipInteriorMod2.IsHull(terrain) && terrain != ResourceBank.TerrainDefOf.FakeFloorInsideShipFoam && terrain != ResourceBank.TerrainDefOf.ShipWreckageTerrain)
 			{
 				map.terrainGrid.RemoveTopLayer(v);
 			}
