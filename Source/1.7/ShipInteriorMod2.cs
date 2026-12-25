@@ -2608,13 +2608,13 @@ namespace SaveOurShip2
 		//launch, landing and docking at another map start with the gravship launch ritual, its outcome moves the ship
 		public static void BeginLaunchRitual(Building_ShipBridge bridge, bool arrive, bool hover = false, PlanetTile? travelTo = null)
 		{
+			if (bridge.TryGetComp<CompPilotConsole>()?.engine == null) //AI core or small pilot seat, the ritual is held at a pilot console of the same ship
+				bridge = bridge.Ship?.Bridges.FirstOrDefault(b => b.mannableComp != null && b.mannableComp.MannedNow && b.TryGetComp<CompPilotConsole>()?.engine != null) ?? bridge;
 			if (arrive && bridge.TryGetComp<CompPilotConsole>()?.engine == null) //captured ships have no grav engine, the ritual needs one
 			{
-				ReplaceRitualOutcome.Arrive(bridge);
+				LeftBehindWarning(delegate { ReplaceRitualOutcome.Arrive(bridge); }, bridge.Ship);
 				return;
 			}
-			if (bridge.TryGetComp<CompPilotConsole>() == null) //AI core or small pilot seat, the ritual is held at a pilot console of the same ship
-				bridge = bridge.Ship?.Bridges.FirstOrDefault(b => b.mannableComp != null && b.mannableComp.MannedNow && b.TryGetComp<CompPilotConsole>()?.engine != null) ?? bridge;
 			PreceptDef preceptDef = PreceptDefOf.GravshipLaunch;
 			if (bridge.def == EP_DefOf.VGE_PilotCockpit)
 				preceptDef = EP_DefOf.VGE_GravjumperLaunch;
@@ -4059,6 +4059,36 @@ namespace SaveOurShip2
 				Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation("SoS.OutsideWarning".Translate(outside.ToLineList("  - ")), action, true));
 			else
 				action.Invoke();
+		}
+
+		//a ship leaves this map without them, same list as before the launch of a vanilla gravship
+		public static void LeftBehindWarning(Action action, SpaceShipCache ship)
+		{
+			bool Safe(IntVec3 cell)
+			{
+				if (ship.GravEngine?.ValidSubstructureAt(cell) ?? ship.Area.Contains(cell))
+					return true;
+				SpaceShipCache other = ship.Map.IsSOS2Space() ? ship.Map.GetComponent<ShipMapComp>().ShipOnVec(cell) : null; //another ship of the colony stays in orbit
+				return other != null && other != ship && !other.IsWreck && other.Faction == Faction.OfPlayer;
+			}
+			bool Carried(Thing thing) //the pawn or what it is in, a casket over a hole stays behind and so does a pod that comes down
+			{
+				if (thing is Pawn)
+					return Safe(thing.Position);
+				return thing != null && thing.def.category != ThingCategory.Ethereal && thing.OccupiedRect().All(Safe);
+			}
+			List<Pawn> outside = ship.Map.mapPawns.AllPawns.Where(p => (p.Faction == Faction.OfPlayer || p.IsPrisonerOfColony) && !Carried(p.SpawnedParentOrMe)).ToList();
+			string text = "";
+			foreach (bool people in new[] { true, false })
+			{
+				List<string> names = outside.Where(p => p.RaceProps.Humanlike == people).Select(p => p.LabelShortCap).ToList();
+				if (names.Any())
+					text += (text == "" ? "" : "\n\n") + (people ? "PeopleWillBeLeftBehind" : "AnimalsWillBeLeftBehind").Translate() + ":\n" + names.ToLineList("  - ");
+			}
+			if (text == "")
+				action.Invoke();
+			else
+				Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(text, action, true));
 		}
 
 		public static void UnDockWarning(Action action, ShipMapComp mapComp, int index)

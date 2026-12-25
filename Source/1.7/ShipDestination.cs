@@ -64,7 +64,10 @@ namespace SaveOurShip2
 				{
 					ShipInteriorMod2.GravFieldWarning(delegate
 					{
-						ShipInteriorMod2.UnDockWarning(delegate { ship.TryApproachingToMap(ShipInteriorMod2.pctFuelLand, Find.WorldObjects.MapParentAt(tile)?.Map, tile); }, bridge.mapComp, bridge.ShipIndex);
+						ShipInteriorMod2.LeftBehindWarning(delegate
+						{
+							ShipInteriorMod2.UnDockWarning(delegate { ship.TryApproachingToMap(ShipInteriorMod2.pctFuelLand, Find.WorldObjects.MapParentAt(tile)?.Map, tile); }, bridge.mapComp, bridge.ShipIndex);
+						}, ship);
 					}, ship);
 				};
 				DescentTicks(ship, PosOf(tile), out float needed);

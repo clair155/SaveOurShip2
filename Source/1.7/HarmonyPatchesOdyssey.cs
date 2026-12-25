@@ -510,12 +510,19 @@ namespace SaveOurShip2
 				doNegativeOutcome = Rand.Chance(GravshipUtility.NegativeLandingOutcomeFromQuality(quality))
 			};
 			//the ritual has to end before the ship and everyone on it leaves the map
-			if (bridge.RitualArrive)
-				LongEventHandler.QueueLongEvent(() => Arrive(bridge), "GeneratingGravship", false, null);
-			else if (bridge.RitualTile.Valid)
-				LongEventHandler.QueueLongEvent(() => ShipDestination.Travel(bridge, bridge.RitualTile), "GeneratingGravship", false, null);
+			Action leave = delegate
+			{
+				if (bridge.RitualArrive)
+					LongEventHandler.QueueLongEvent(() => Arrive(bridge), "GeneratingGravship", false, null);
+				else if (bridge.RitualTile.Valid)
+					LongEventHandler.QueueLongEvent(() => ShipDestination.Travel(bridge, bridge.RitualTile), "GeneratingGravship", false, null);
+				else
+					LongEventHandler.QueueLongEvent(() => Launch(bridge, bridge.RitualHover), "GeneratingMap", false, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
+			};
+			if (bridge.mapComp.Approaching) //asked before the descent, now the ship would land while the question is open
+				leave();
 			else
-				LongEventHandler.QueueLongEvent(() => Launch(bridge, bridge.RitualHover), "GeneratingMap", false, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
+				ShipInteriorMod2.LeftBehindWarning(leave, bridge.Ship);
 			return false;
 		}
 

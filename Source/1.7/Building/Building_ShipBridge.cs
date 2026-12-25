@@ -859,7 +859,9 @@ namespace SaveOurShip2
 								action = delegate
 								{
 									ShipInteriorMod2.GravFieldWarning(delegate {
-										ShipInteriorMod2.UnDockWarning(delegate { Ship.TryApproachingToMap(ShipInteriorMod2.pctFuelLand, m); }, mapComp, shipIndex);
+										ShipInteriorMod2.LeftBehindWarning(delegate {
+											ShipInteriorMod2.UnDockWarning(delegate { Ship.TryApproachingToMap(ShipInteriorMod2.pctFuelLand, m); }, mapComp, shipIndex);
+										}, Ship);
 									}, Ship);
 								},
 								defaultLabel = TranslatorFormattedStringExtensions.Translate("SoS.Land", m.Parent.Label),
