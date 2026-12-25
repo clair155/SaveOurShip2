@@ -18,7 +18,7 @@ namespace SaveOurShip2
 		}
 
 		public override TaggedString HeaderLabel => "SoS.LandingRitual".Translate();
-		public override TaggedString DescriptionLabel => "SoS.LandingRitualDesc".Translate(bridge.Ship.Name, bridge.mapComp.MoveToMap?.Parent.LabelCap ?? "");
+		public override TaggedString DescriptionLabel => "SoS.LandingRitualDesc".Translate(bridge.Ship.Name, ShipDestination.LandingLabel(bridge.mapComp));
 		public override TaggedString OkButtonLabel => "SoS.LandingRitualBegin".Translate();
 		public override Texture2D Icon => ContentFinder<Texture2D>.Get("UI/Land_Ship");
 

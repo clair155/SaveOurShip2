@@ -15,6 +15,7 @@
 	<SoS.MoveSouthDesc>Move the ship southward.</SoS.MoveSouthDesc>
 	<SoS.MoveStop>Stop orbital movement</SoS.MoveStop>
 	<SoS.MoveStopDesc>Reverse burn into geosynchronous orbit.</SoS.MoveStopDesc>
+	<SoS.OutsideWarning>They are outside of the ship and will die when it moves:\n\n{0}\n\nMove the ship anyway?</SoS.OutsideWarning>
 	<SoS.UpdateShipTile>Update tile</SoS.UpdateShipTile>
 	<SoS.UpdateShipTileDesc>Update tile occupied by spaceship, so that world map tile associated with the ship is as close to current ship orbital location as possible.</SoS.UpdateShipTileDesc>
 	<SoS.AbandonHome>Abandon ship</SoS.AbandonHome>
@@ -162,6 +163,8 @@
 	<!-- Ship name in case there is no bridge -->
 	<SoS.Ship.WreckName>Wreck</SoS.Ship.WreckName>
 	<SoS.Ship.DefaultName>Unnamed Ship</SoS.Ship.DefaultName>
+	<!-- the text of the quest follows, "the location of an asteroid" for example -->
+	<SoS.DiscoveredBySensors>The sensors of your ship have detected</SoS.DiscoveredBySensors>
 	<SoS.StatsShipName>Ship name: {0}</SoS.StatsShipName>
 	<SoS.StatsNotoriety>Notoriety: {0}</SoS.StatsNotoriety>
 	<SoS.StatsShipMass>Weight: {0}</SoS.StatsShipMass>
@@ -210,9 +213,15 @@
 	<SoS.MoveFailLanding>The ship in orbit is flying down to the planet.</SoS.MoveFailLanding>
 	<SoS.Land>Land ship ({0})</SoS.Land>
 	<SoS.LandDesc>Land this ship near {0}</SoS.LandDesc>
-	<!-- Used in 2 above strings as key filler when there in actual location to land available -->
-	<SoS.LandSomewhere>somewhere</SoS.LandSomewhere>
-	<SoS.LandNoTargetTile>There is no surface map to land on. Observe planet surface tile with ship scanner or science console.</SoS.LandNoTargetTile>
+	<SoS.LandAnywhere>Choose landing place</SoS.LandAnywhere>
+	<SoS.LandAnywhereDesc>Choose a place on the world map and land this ship there. It can be free land, a settlement, a site or a place in orbit.\n\nThe engines burn fuel all the way. Fly over the planet first if the place is far away.</SoS.LandAnywhereDesc>
+	<SoS.FlyToPlace>Fly to another place</SoS.FlyToPlace>
+	<SoS.FlyToPlaceDesc>Choose a place on the world map, launch this ship and land there without going to orbit. It can be free land, a settlement, a site or a place in orbit.</SoS.FlyToPlaceDesc>
+	<SoS.FlightInfo>Fuel: {0} of {1}\nFlight time: {2}</SoS.FlightInfo>
+	<SoS.FlightFuelWarning>The flight needs about {0} fuel, but the ship has only {1}. It falls to the ground when its engines stop.\n\nFly there anyway?</SoS.FlightFuelWarning>
+	<SoS.NothingToLandOn>There is nothing to land on.</SoS.NothingToLandOn>
+	<SoS.ShipTooBigToLand>The ship is too big to land there.</SoS.ShipTooBigToLand>
+	<SoS.OtherShipFlies>Another ship is still on its way.</SoS.OtherShipFlies>
 	<SoS.Rebuild>Rebuild ship parts</SoS.Rebuild>
 	<SoS.RebuildDesc>Places blueprints for destroyed buildings on this ship.</SoS.RebuildDesc>
 	<SoS.BridgeConnectTooltip>Bridge is not connected! Make sure this is hooked up to both heat and power networks.</SoS.BridgeConnectTooltip>
@@ -322,14 +331,16 @@
 	<!-- caskets -->
 	<SoS.CantEnterCrittersleep>Humanlikes aren't allowed to use crittersleep caskets.</SoS.CantEnterCrittersleep>
 	<!-- blueprints -->
+	<SoS.BlueprintResources>Required resources:</SoS.BlueprintResources>
+	<SoS.BlueprintResearch>Required research:</SoS.BlueprintResearch>
 	<SoS.BlueprintDisabled>Requires starflight basics research</SoS.BlueprintDisabled>
 	<SoS.BlueprintFailed>Blueprint placement failed! Area must support heavy construction and be clear of non-owned objects and mountain roof.</SoS.BlueprintFailed>
 	<SoS.BlueprintPlace1>Ship frame blueprints</SoS.BlueprintPlace1>
-	<SoS.BlueprintPlace1Desc>Place ship plating and outer hull blueprints. Construct this before placing ship hull!</SoS.BlueprintPlace1Desc>
+	<SoS.BlueprintPlace1Desc>Place substructure blueprints for the whole ship. Construct this before placing ship hull!</SoS.BlueprintPlace1Desc>
 	<SoS.BlueprintPlace2>Ship hull blueprints</SoS.BlueprintPlace2>
-	<SoS.BlueprintPlace2Desc>Place ship hull blueprints. Construct this before placing interior blueprints!</SoS.BlueprintPlace2Desc>
+	<SoS.BlueprintPlace2Desc>Place gravship hull and ship system blueprints. Construct this before placing interior blueprints!</SoS.BlueprintPlace2Desc>
 	<SoS.BlueprintPlace3>Ship interior blueprints</SoS.BlueprintPlace3>
-	<SoS.BlueprintPlace3Desc>Place ship interior blueprints. Construct frame and hull blueprints before placing these!</SoS.BlueprintPlace3Desc>
+	<SoS.BlueprintPlace3Desc>Place blueprints of doors, hidden conduits and the ship interior. Construct frame and hull blueprints before placing these!</SoS.BlueprintPlace3Desc>
 	<!-- pawns/eva -->
 	<SoS.DamagedReactorHurtsPawn>{0} is suffering radiation burns from a damaged reactor!</SoS.DamagedReactorHurtsPawn>
 	<SoS.EVACapable>EVA capable.</SoS.EVACapable>
@@ -342,6 +353,8 @@
 	<SoS.SpawnHologramDesc>Assemble a formgel through which this consciousness can affect the world</SoS.SpawnHologramDesc>
 	<SoS.DespawnHologram>Decohere formgel</SoS.DespawnHologram>
 	<SoS.DespawnHologramDesc>Destroy the formgel controlled by this device. Breeding a new mechanite swarm to replace it will take one day</SoS.DespawnHologramDesc>
+	<SoS.Rename>Rename ship</SoS.Rename>
+	<SoS.RenameDesc>Give this ship a new name</SoS.RenameDesc>
 	<SoS.RenameAI>Rename AI</SoS.RenameAI>
 	<SoS.RenameAIDesc>Give this AI a new name</SoS.RenameAIDesc>
 	<!-- Default AI Pawn name for Archotech Spore or AI Core-->
@@ -459,7 +472,7 @@
 	<!-- Temporary fix for VehFW to show fule cost. This key wa missing, also resulting strin is crooped, so got to have the number at the start so it is not lost -->
 	<VF_VehicleFuelCost>{0} Fuel cost</VF_VehicleFuelCost>
 	<SoSRestoreHull>Restore hull</SoSRestoreHull>
-	<SoSRestoreHullDesc>Construct new hull in place of wreckage</SoSRestoreHullDesc>
+	<SoSRestoreHullDesc>Construct new gravship hull, autodoors and floor in place of wreckage and hull foam, with hidden conduits in the walls. Uses the material of the nearest hull, or the one selected in the build menu.</SoSRestoreHullDesc>
 	<SoSAlreadyRestoring>Already restoring this area!</SoSAlreadyRestoring>
 	<SoSMustDesignateWreckage>Must designate wrecked starship hull</SoSMustDesignateWreckage>
 	<SoS.UnDockWarning>Warning: Moving a ship while docked will release all docking clamps.</SoS.UnDockWarning>

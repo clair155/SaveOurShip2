@@ -167,6 +167,12 @@ namespace SaveOurShip2
 			isFoamTile = parent.def == ResourceBank.ThingDefOf.ShipHullfoamTile;
 			isWreckTile = parent.def == ResourceBank.ThingDefOf.ShipHullTileWrecked;
 			isAnyTile = isTile || isMechTile || isArchoTile || isFoamTile || isWreckTile;
+			if (isTile) //the floor that takes its place does the rest, see ShipFloor
+			{
+				if (!respawningAfterLoad && !MovedInBulk)
+					RemoveOtherTerrain(parent.Position);
+				return;
+			}
 			if (!respawningAfterLoad && Props.AnyPart)
 			{
 				if (!MovedInBulk)
@@ -179,6 +185,12 @@ namespace SaveOurShip2
 				foreach (IntVec3 v in cellsUnder) //set terrain
 				{
 					SetShipTerrain(v);
+					if (isAnyTile && !MovedInBulk && ShipFloor.IsFloor(map.terrainGrid.TerrainAt(v))) //special plating takes the place of plain floor
+					{
+						if (mapComp.ShipIndexOnVec(v) != -1)
+							mapComp.ShipsOnMap[mapComp.ShipIndexOnVec(v)].RemoveFloor(v);
+						SetOwnFloor(v);
+					}
 				}
 			}
 			if (MovedInBulk) //MoveShip - cache is off, dont make roof or floor
@@ -246,7 +258,7 @@ namespace SaveOurShip2
 		public void PreDeSpawn(DestroyMode mode) //called in building.destroy, before comps get removed
 		{
 			//Log.Warning("despawn " + parent);
-			if (MovedInBulk || OffShip) //disable on moveship, detach destruction
+			if (MovedInBulk || OffShip || isTile) //disable on moveship, detach destruction
 				return;
 
 			if (!parent.def.building.shipPart) //remove other parts
@@ -278,7 +290,7 @@ namespace SaveOurShip2
 			HashSet<Building> buildings = new HashSet<Building>();
 			foreach (IntVec3 vec in cellsUnder) //check if other floor or hull on any vec
 			{
-				bool partExists = false;
+				bool partExists = ShipFloor.At(parent.Map, vec) && !TakesFloorAlong(mode);
 				foreach (Thing t in vec.GetThingList(parent.Map))
 				{
 					if (t is Building b && b != parent)
@@ -315,6 +327,8 @@ namespace SaveOurShip2
 				return;
 
 			var ship = mapComp.ShipsOnMap[shipIndex];
+			foreach (IntVec3 vec in areaDestroyed)
+				ship.RemoveFloor(vec);
 			ship.RemoveFromCache(parent as Building, mode);
 			if (!parent.def.building.shipPart)
 			{
@@ -324,6 +338,19 @@ namespace SaveOurShip2
 			{
 				ship.BuildingsToFoam.Add(new Tuple<bool, IntVec3, int>(Props.isHull, parent.Position, mapComp.MapShipCells[parent.Position].Item2));
 			}
+			CellsLeaveShip(mapComp, ship, areaDestroyed, buildings, mode);
+		}
+
+		//other ships are designed without a floor under their hull, there a shot leaves a hole. Hull of the player stands on a floor
+		private bool TakesFloorAlong(DestroyMode mode)
+		{
+			return Props.isHull && parent.Faction != Faction.OfPlayer && (mode == DestroyMode.KillFinalize || mode == DestroyMode.KillFinalizeLeavingsOnly);
+		}
+
+		//no ship part is left on these cells, also for plain floor
+		public static void CellsLeaveShip(ShipMapComp mapComp, SpaceShipCache ship, List<IntVec3> areaDestroyed, HashSet<Building> buildings, DestroyMode mode)
+		{
+			int shipIndex = ship.Index;
 			foreach (IntVec3 vec in areaDestroyed)
 			{
 				int path = mapComp.MapShipCells[vec].Item2;
@@ -364,14 +391,14 @@ namespace SaveOurShip2
 		public override void PostDeSpawn(Map map, DestroyMode mode = DestroyMode.Vanish) //proper parts only - terrain, roof removal, foam replacers
 		{
 			base.PostDeSpawn(map, mode);
-			if (OffShip || (!Props.AnyPart && !Props.isCorner))
+			if (OffShip || isTile || (!Props.AnyPart && !Props.isCorner))
 				return;
 
 			bool moved = MovedInBulk;
 			foreach (IntVec3 pos in cellsUnder)
 			{
 				//the last part takes the floor along, under any other part the floor would come back at once
-				if (!pos.GetThingList(map).Any(t => t.TryGetComp<CompShipCachePart>()?.Props.AnyPart ?? false))
+				if ((!ShipFloor.At(map, pos) || TakesFloorAlong(mode)) && !pos.GetThingList(map).Any(t => t.TryGetComp<CompShipCachePart>()?.Props.AnyPart ?? false))
 				{
 					if (moved)
 					{
@@ -392,6 +419,8 @@ namespace SaveOurShip2
 					}
 					if (Props.roof)
 						map.roofGrid.SetRoof(pos, null);
+					if (!moved)
+						ShipDesignParts.RemoveLines(map, pos);
 				}
 			}
 		}
@@ -463,27 +492,30 @@ namespace SaveOurShip2
 		}
 		public virtual void SetShipTerrain(IntVec3 v)
 		{
+			if (isTile)
+				return;
 			if (!map.terrainGrid.TerrainAt(v).layerable)
 			{
 				//any ship floor is substructure so the ship can be moved as a gravship, special hull has its own floor on top
-				if (parent.def == ResourceBank.ThingDefOf.ScaffoldTile)
-					map.terrainGrid.SetFoundation(v, ResourceBank.TerrainDefOf.VGE_GravshipSubscaffold);
-				else
-					map.terrainGrid.SetFoundation(v, TerrainDefOf.Substructure);
-				if (Props.archotech)
-					map.terrainGrid.SetTerrain(v, ResourceBank.TerrainDefOf.FakeFloorInsideShipArchotech);
-				else if (Props.mechanoid)
-					map.terrainGrid.SetTerrain(v, ResourceBank.TerrainDefOf.FakeFloorInsideShipMech);
-				else if (Props.foam)
-					map.terrainGrid.SetTerrain(v, ResourceBank.TerrainDefOf.FakeFloorInsideShipFoam);
-				else if (Props.wreckage)
-					map.terrainGrid.SetTerrain(v, ResourceBank.TerrainDefOf.ShipWreckageTerrain);
+				ShipFloor.LayUnder(this, v);
+				SetOwnFloor(v);
 			}
+		}
+		private void SetOwnFloor(IntVec3 v)
+		{
+			if (Props.archotech)
+				map.terrainGrid.SetTerrain(v, ResourceBank.TerrainDefOf.FakeFloorInsideShipArchotech);
+			else if (Props.mechanoid)
+				map.terrainGrid.SetTerrain(v, ResourceBank.TerrainDefOf.FakeFloorInsideShipMech);
+			else if (Props.foam)
+				map.terrainGrid.SetTerrain(v, ResourceBank.TerrainDefOf.FakeFloorInsideShipFoam);
+			else if (Props.wreckage)
+				map.terrainGrid.SetTerrain(v, ResourceBank.TerrainDefOf.ShipWreckageTerrain);
 		}
 		public virtual void RemoveOtherTerrain(IntVec3 v)
 		{
 			TerrainDef terrain = map.terrainGrid.TerrainAt(v);
-			if (terrain.layerable && !ShipInteriorMod2.IsHull(terrain) && terrain != ResourceBank.TerrainDefOf.FakeFloorInsideShipFoam && terrain != ResourceBank.TerrainDefOf.ShipWreckageTerrain)
+			if (terrain.layerable && !ShipFloor.IsFloor(terrain) && !ShipInteriorMod2.IsHull(terrain) && terrain != ResourceBank.TerrainDefOf.FakeFloorInsideShipFoam && terrain != ResourceBank.TerrainDefOf.ShipWreckageTerrain)
 			{
 				map.terrainGrid.RemoveTopLayer(v);
 			}

@@ -10,6 +10,7 @@ namespace SaveOurShip2
 		public int thrust = 0;
 		public float preciseThrust = 0f;
 		public float fuelUse = 0f;
+		public int mass = 0; //0: 60 for each cell
 		public int width = 0;
 		public bool takeOff = false;
 		public bool energy = false;

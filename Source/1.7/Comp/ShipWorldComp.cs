@@ -22,6 +22,7 @@ namespace SaveOurShip2
 		public bool ArriveShipFlag = false; //ship goes to MoveToMap of its map, else to orbit
 		public bool HoverShipFlag = false; //ship stops below the orbit
 		public bool CrashShipFlag = false; //the ship that lands next fell down and takes damage
+		public float FuelDue = -1f; //what the ship that waits for its landing place has to pay there
 		public bool SkipLandingCutscene = false; //the gravship that lands next only moves on its map
 		// If player had already had space map, for tutorial-ish letter.
 		private bool hadSpaceMap = false;
@@ -59,6 +60,18 @@ namespace SaveOurShip2
 		}
 		public int AddNewShip(Dictionary<int, SpaceShipCache> ShipsOnMap, Building core)
 		{
+			int mergeToIndex = AddNewShip(ShipsOnMap);
+			ShipsOnMap[mergeToIndex].RebuildCache(core, mergeToIndex);
+			return mergeToIndex;
+		}
+		public int AddNewShip(Dictionary<int, SpaceShipCache> ShipsOnMap, Map map, IntVec3 cell) //a wreck, can be nothing but floor
+		{
+			int mergeToIndex = AddNewShip(ShipsOnMap);
+			ShipsOnMap[mergeToIndex].RebuildCache(map, new List<IntVec3> { cell }, null, mergeToIndex);
+			return mergeToIndex;
+		}
+		private int AddNewShip(Dictionary<int, SpaceShipCache> ShipsOnMap)
+		{
 			int mergeToIndex = ShipInteriorMod2.WorldComp.newShipId;
 			if(ShipsOnMap.ContainsKey(mergeToIndex))
             {
@@ -82,7 +95,6 @@ namespace SaveOurShip2
 				}
             }
 			ShipsOnMap.Add(mergeToIndex, new SpaceShipCache());
-			ShipsOnMap[mergeToIndex].RebuildCache(core, mergeToIndex);
 			return mergeToIndex;
 		}
 		public override void FinalizeInit(bool fromLoad)
@@ -146,17 +158,14 @@ namespace SaveOurShip2
 			}
 		}
 
-		//saved while a ship waits for its landing place: the game does not save that its things are moved, not built
+		//saved while a ship waits for its landing place
 		private void ContinueLanding()
 		{
 			Gravship gravship = Find.GravshipController?.landingMarker?.gravship;
 			if (gravship == null)
 				return;
 			MoveShipFlag = true;
-			foreach (Thing thing in gravship.Things)
-				thing.beingTransportedOnGravship = true;
-			foreach (Pawn pawn in gravship.Pawns)
-				pawn.beingTransportedOnGravship = true;
+			ShipInFlight.SetCurrent(gravship);
 		}
 
 		public override void ExposeData()
@@ -177,6 +186,7 @@ namespace SaveOurShip2
 			Scribe_Values.Look<bool>(ref ArriveShipFlag, "ArriveShipFlag", false);
 			Scribe_Values.Look<bool>(ref HoverShipFlag, "HoverShipFlag", false);
 			Scribe_Values.Look<bool>(ref CrashShipFlag, "CrashShipFlag", false);
+			Scribe_Values.Look<float>(ref FuelDue, "FuelDue", -1f);
 			Scribe_Values.Look<bool>(ref SkipLandingCutscene, "SkipLandingCutscene", false);
 			Scribe_Deep.Look<WeaponGroupManager>(ref weaponGroups, "weaponGroups");
 			if (weaponGroups == null)

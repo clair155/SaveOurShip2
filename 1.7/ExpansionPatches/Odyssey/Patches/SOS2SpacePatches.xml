@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Patch>
+
+    <!-- the space events of gravships also happen to ships in orbit. Left out: debris and asteroids, ships have an event of their own for them, and solar flares, they only heat the heatsinks that ships do not use -->
+
+    <Operation Class="PatchOperationAdd">
+        <xpath>Defs/IncidentDef[defName="VGE_GravitationalAnomaly" or defName="VGE_Comet" or defName="VGE_MicrometeorStorm" or defName="VGE_DustCloud" or defName="VGE_ToxicDustCloud" or defName="VGE_EscapePodCrash"]/targetTags</xpath>
+        <value>
+            <li>Map_SpaceHome</li>
+        </value>
+    </Operation>
+
+    <!-- Randy sends events to ships already, all others have a separate part for events that are no threat -->
+
+    <Operation Class="PatchOperationAdd">
+        <success>Always</success>
+        <xpath>Defs/StorytellerDef/comps/li[@Class="StorytellerCompProperties_CategoryMTB" and category="Misc"]/allowedTargetTags[li="Map_PlayerHome" and not(li="Map_SpaceHome")]</xpath>
+        <value>
+            <li>Map_SpaceHome</li>
+        </value>
+    </Operation>
+
+    <!-- the downed ship and the stashed ship are sites like those of the game, a ship can fly there too -->
+
+    <Operation Class="PatchOperationAdd">
+        <xpath>Defs/SitePartDef[defName="SoSMayday" or defName="SoSStashedShipSitePart"]</xpath>
+        <value>
+            <gravShipsCanLandOn>true</gravShipsCanLandOn>
+        </value>
+    </Operation>
+
+    <!-- next to the vacuum genes of Odyssey, and only one of them works at a time -->
+
+    <Operation Class="PatchOperationAdd">
+        <xpath>Defs/GeneDef[defName="SoS2_VacuumAdapted"]</xpath>
+        <value>
+            <displayCategory MayRequire="Ludeon.RimWorld.Biotech">ResistanceAndWeakness</displayCategory>
+            <exclusionTags>
+                <li>VacuumResistance</li>
+            </exclusionTags>
+        </value>
+    </Operation>
+
+    <Operation Class="PatchOperationReplace">
+        <xpath>Defs/GeneDef[defName="SoS2_VacuumAdapted"]/displayOrderInCategory</xpath>
+        <value>
+            <displayOrderInCategory>21</displayOrderInCategory>
+        </value>
+    </Operation>
+
+    <!-- the people of Odyssey that live in space also work on ships -->
+
+    <Operation Class="PatchOperationAdd">
+        <xpath>Defs/PawnKindDef/xenotypeSet/xenotypeChances[Gremlin]</xpath>
+        <value>
+            <Starjack MayRequire="Ludeon.RimWorld.Biotech">0.1</Starjack>
+        </value>
+    </Operation>
+
+    <!-- ships have weapons of their own, the research for those of gravships unlocks nothing -->
+
+    <Operation Class="PatchOperationRemove">
+        <xpath>Defs/ResearchProjectDef[defName="AdvancedGravtech"]/prerequisites/li[text()="VGE_GravshipWeaponry"]</xpath>
+    </Operation>
+
+    <Operation Class="PatchOperationAddModExtension">
+        <xpath>Defs/ResearchProjectDef[defName="VGE_GravshipWeaponry"]</xpath>
+        <value>
+            <li Class="SaveOurShip2.HiddenIfUseless"/>
+        </value>
+    </Operation>
+
+</Patch>

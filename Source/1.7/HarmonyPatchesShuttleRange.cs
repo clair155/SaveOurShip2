@@ -228,29 +228,8 @@ namespace SaveOurShip2
 			}
 		}
 
-		public static void Postfix(GlobalTargetInfo target, PlanetTile tile, Action<PlanetTile, TransportersArrivalAction> launchAction, CompLaunchable launchable,
-			int maxLaunchDistance, float? overrideFuelLevel, ref bool __result)
-		{
-			if (!__result)
-			{
-				return;
-			}
-			// Do not allow sednding Odyssey shuttle to enemy ship, bypassing PD
-			MapParent worldObject;
-			if (Find.WorldObjects.TryGetWorldObjectAt<MapParent>(tile, out worldObject))
-			{
-				if (worldObject is WorldObjectOrbitingShip ship &&
-					ship.Map.GetComponent<ShipMapComp>().ShipMapState == ShipMapState.inCombat &&
-					worldObject.Map != ShipInteriorMod2.FindPlayerShipMap())
-				{
-					Messages.Message(TranslatorFormattedStringExtensions.Translate("SoS.CantLaunchToEnemyMap"),
-						MessageTypeDefOf.RejectInput, historical: false);
-					__result = false;
-				}
-			}
-			// TODO: do not allow launching Odyssey shuttle to empty space with contents lost, this
-			// is a severe loss, hard to find shuttle engine + pilot pawn and most most likely not intended.
-		}
+		// TODO: do not allow launching Odyssey shuttle to empty space with contents lost, this
+		// is a severe loss, hard to find shuttle engine + pilot pawn and most most likely not intended.
 	}
 
 	[HarmonyPatch(typeof(CaravanShuttleUtility), "LaunchShuttle")]

@@ -50,14 +50,16 @@ namespace SaveOurShip2
 				//any faction that has same def as navy, defeat check
 				else if (Find.FactionManager.AllFactions.Any(f => n.factionDefs.Contains(f.def) && (!f.defeated || (f.defeated && n.canOperateAfterFactionDefeated))))
 					return true;
-				return true;
-			}).RandomElement();
+				return false;
+			}).RandomElementWithFallback();
 			if (navy != null)
 			{
 				ship.spaceNavyDef = navy;
 				//ship.attackableShip = navy.spaceShipDefs.Where(def => !def.neverRandom && !def.neverAttacks && def.rarityLevel <= rarity).RandomElement();
 				ship.shipFaction = Find.FactionManager.AllFactions.Where(f => navy.factionDefs.Contains(f.def)).RandomElement();
 			}
+			else //all pirates are defeated or not in this world
+				return false;
 			/*if (ship.attackableShip == null)
 			{
 				ship.attackableShip = DefDatabase<SpaceShipDef>.AllDefs.Where(def => !def.neverRandom && !def.neverAttacks && !def.navyExclusive && def.rarityLevel <= rarity).RandomElement();

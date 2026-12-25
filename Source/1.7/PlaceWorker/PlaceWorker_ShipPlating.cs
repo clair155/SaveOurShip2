@@ -16,6 +16,10 @@ namespace SaveOurShip2
 				{
 					return false;
 				}
+				if (ShipFloor.At(map, vec))
+				{
+					return false;
+				}
 				if (map.terrainGrid.TerrainAt(loc) == TerrainDefOf.Space)
 				{
 					return true;

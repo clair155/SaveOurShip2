@@ -19,7 +19,7 @@ namespace SaveOurShip2
 
 		public override void ProcessInput(Event ev)
 		{
-			Building b=null;
+			IntVec3 cell = IntVec3.Invalid;
 			base.ProcessInput(ev);
 			SoundDefOf.Tick_Tiny.PlayOneShotOnCamera();
 			if (sourceMap != targetMap)
@@ -27,20 +27,25 @@ namespace SaveOurShip2
 			Targeter targeter = Find.Targeter;
 			TargetingParameters parms = new TargetingParameters();
 			parms.canTargetBuildings = true;
+			parms.canTargetLocations = true; //a wreck can be nothing but floor
+			parms.validator = target => target.Cell.InBounds(targetMap) && (target.Cell.GetFirstBuilding(targetMap) != null || ShipFloor.At(targetMap, target.Cell));
 			Find.Targeter.BeginTargeting(parms, (Action<LocalTargetInfo>)delegate (LocalTargetInfo x)
 			{
-				b = x.Cell.GetFirstBuilding(targetMap);
-			}, null, delegate { AfterTarget(b); });
+				cell = x.Cell;
+			}, null, delegate { AfterTarget(cell); });
 		}
 
-		public void AfterTarget(Building b)
+		public void AfterTarget(IntVec3 cell)
 		{
-			if (b == null)
+			if (!cell.IsValid)
+				return;
+			Building b = cell.GetFirstBuilding(targetMap);
+			if (b == null && !ShipFloor.At(targetMap, cell))
 				return;
 			var sourceMapComp = salvageBay.Map.GetComponent<ShipMapComp>();
 			List<CompEngineTrail> engines = sourceMapComp.MaxSalvageWeightOnMap(out int maxMass, out float fuel);
-			var mapComp = b.Map.GetComponent<ShipMapComp>();
-			int shipIndex = mapComp.ShipIndexOnVec(b.Position);
+			var mapComp = targetMap.GetComponent<ShipMapComp>();
+			int shipIndex = mapComp.ShipIndexOnVec(b?.Position ?? cell);
 			float factor = ShipInteriorMod2.pctFuelLocal;
 			if (sourceMap != targetMap)
 				factor = ShipInteriorMod2.pctFuelMap;
@@ -60,7 +65,7 @@ namespace SaveOurShip2
 				}
 				ship.CreateShipSketch(sourceMap, rotb, mass * factor);
 			}
-			else //legacy move for rocks, etc //td rework
+			else if (b != null) //legacy move for rocks, etc //td rework
 				MoveShipSketch(b, sourceMap, rotb, true, maxMass, false);
 		}
 		//legacy move system that can work with rocks

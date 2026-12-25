@@ -27,6 +27,28 @@ namespace SaveOurShip2
 			info.ExtendedInfo(true).launchSourceTile = tile;
 		}
 
+		//the dialog of the launch ritual shows what a flight to this tile brings
+		public static void SetRitualTarget(Precept_Ritual ritual, Building_ShipBridge bridge, PlanetTile tile)
+		{
+			if (Active)
+				SetRitualTargetInt(ritual, bridge, tile);
+		}
+		private static void SetRitualTargetInt(Precept_Ritual ritual, Building_ShipBridge bridge, PlanetTile tile)
+		{
+			Dialog_BeginRitual_ShowRitualBeginWindow_Patch.state = new GravshipLaunchState(ritual, bridge, null, null, null, tile);
+			SettlementProximityGoodwillUtility_CheckConfirmSettle_Patch.targetTile = tile;
+		}
+
+		//no gravship can start in this event of VGE
+		public static bool InAnomaly(Map map)
+		{
+			return Active && InAnomalyInt(map);
+		}
+		private static bool InAnomalyInt(Map map)
+		{
+			return map.gameConditionManager.ConditionIsActive(VGEDefOf.VGE_GravitationalAnomaly);
+		}
+
 		//VGE stops all grav engines as soon as there are two of them, for SOS2 only two on the same ship are too many
 		public static void CountGravEngines()
 		{
@@ -119,6 +141,124 @@ namespace SaveOurShip2
 		public static bool Prefix(ThingComp __instance)
 		{
 			return VGECompat.IsCounted(__instance);
+		}
+	}
+
+	//a SOS2 ship pays by its mass (PickUpShip, PostSetupAfterPlacing), not for the distance
+	[HarmonyPatch]
+	public static class NoFuelForDistance
+	{
+		public static bool Prepare()
+		{
+			return VGECompat.Active;
+		}
+		public static MethodBase TargetMethod()
+		{
+			return AccessTools.Method("VanillaGravshipExpanded.GravshipFuelProviderUtility:ConsumeFuelRatioForAllProviders");
+		}
+		public static bool Prefix(Building_GravEngine engine)
+		{
+			return !PaysByMass(engine, out _);
+		}
+		public static bool PaysByMass(Building_GravEngine engine, out SpaceShipCache ship)
+		{
+			ship = ShipInteriorMod2.GetShipFromGrav(engine);
+			return ship?.Core != null && ship.Engines.Any(e => e.Props.takeOff);
+		}
+	}
+
+	//VGE also turns that fuel into heat, a long flight would cook everyone on the ship
+	[HarmonyPatch]
+	public static class NoHeatForDistance
+	{
+		public static bool Prepare()
+		{
+			return VGECompat.Active;
+		}
+		public static MethodBase TargetMethod()
+		{
+			return AccessTools.Method("VanillaGravshipExpanded.CompHeatManager:HeatGeneratedFromFuel");
+		}
+		public static bool Prefix(ThingComp __instance)
+		{
+			return !NoFuelForDistance.PaysByMass(__instance.parent as Building_GravEngine, out _);
+		}
+	}
+
+	//more heat and saved fuel, there are none of both
+	[HarmonyPatch]
+	public static class NoEventsForDistance
+	{
+		public static bool Prepare()
+		{
+			return VGECompat.Active;
+		}
+		public static IEnumerable<MethodBase> TargetMethods()
+		{
+			yield return AccessTools.Method("VanillaGravshipExpanded.LandingOutcomeWorker_CriticalHeatSpike:CanTrigger");
+			yield return AccessTools.Method("VanillaGravshipExpanded.LaunchBoonWorker_PerfectTrajectory:CanTrigger");
+		}
+		public static bool Prefix(Gravship gravship)
+		{
+			return !NoFuelForDistance.PaysByMass(gravship.Engine, out _);
+		}
+	}
+
+	//same for what the player reads before the launch
+	[HarmonyPatch]
+	public static class ShowFuelByMass
+	{
+		public static bool Prepare()
+		{
+			return VGECompat.Active;
+		}
+		public static MethodBase TargetMethod()
+		{
+			return AccessTools.Method("VanillaGravshipExpanded.GravshipFuelProviderUtility:GetFuelConsumptionReport");
+		}
+		public static bool Prefix(Building_GravEngine engine, string startingText, ref string __result)
+		{
+			if (!NoFuelForDistance.PaysByMass(engine, out SpaceShipCache ship))
+				return true;
+			__result = (startingText + " " + ship.TravelFuel.ToString("F0")).Trim();
+			return false;
+		}
+	}
+
+	//the escape pod that crashes into a ship destroys what it hits, and on ships engines and weapons have a roof too
+	[HarmonyPatch]
+	public static class EscapePodHitsFreeFloor
+	{
+		public static bool Prepare()
+		{
+			return VGECompat.Active && TargetMethod() != null;
+		}
+		//the condition for the cell in TryExecuteWorker
+		public static MethodBase TargetMethod()
+		{
+			return AccessTools.TypeByName("VanillaGravshipExpanded.IncidentWorker_EscapePodCrash")?.GetNestedTypes(AccessTools.all)
+				.SelectMany(type => type.GetMethods(AccessTools.allDeclared)).FirstOrDefault(method => method.Name.Contains("TryExecuteWorker"));
+		}
+		public static void Postfix(IntVec3 c, Map ___map, ref bool __result)
+		{
+			__result = __result && !c.GetThingList(___map).Any(t => t is Building b && (b.def.IsEdifice() || b.def.size.Area > 1 || b.TryGetComp<CompShipBay>() != null)); //bays and hardpoints are no edifices
+		}
+	}
+
+	[HarmonyPatch]
+	public static class SealHoleOfEscapePod
+	{
+		public static bool Prepare()
+		{
+			return VGECompat.Active;
+		}
+		public static MethodBase TargetMethod()
+		{
+			return AccessTools.Method("VanillaGravshipExpanded.Skyfaller_EscapePod:CreateHoleInCeiling");
+		}
+		public static void Postfix(IntVec3 position, Map map)
+		{
+			SealHole.Postfix(new[] { position }, map);
 		}
 	}
 
@@ -251,7 +391,7 @@ namespace SaveOurShip2
 		}
 	}
 
-	//a gravship that lands as an event is spawned part by part
+	//the damaged gravjumper of the mechanoid signal quest needs the same parts for a launch to orbit as the start ships. It is spawned part by part
 	[HarmonyPatch]
 	public static class CacheLandedGravship
 	{
@@ -263,8 +403,11 @@ namespace SaveOurShip2
 		{
 			return AccessTools.Method("VanillaGravshipExpanded.LandingStructure:SpawnLayout");
 		}
-		public static void Postfix(Map map)
+		public static void Postfix(Map map, CellRect __result)
 		{
+			Building_GravEngine gravEngine = __result.Cells.Select(c => c.GetFirstThing<Building_GravEngine>(map)).FirstOrDefault(e => e != null);
+			if (gravEngine != null)
+				GravshipStartParts.AddParts(gravEngine);
 			map.GetComponent<ShipMapComp>().RecacheMap();
 		}
 	}

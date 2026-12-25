@@ -143,7 +143,7 @@ namespace SaveOurShip2
 					{
 						string str2 = "";
 						if (!ship.IsWreck)
-							str2 += "SoS.Combat.ShipName".Translate(ship.Core.ShipName) + "\n";
+							str2 += "SoS.Combat.ShipName".Translate(ship.Name) + "\n";
 						str2 += "SoS.Combat.ShipInfo".Translate(
 							ship.Map, ship.Faction, ship.Parts.Count, ship.Buildings.Count, ship.MassActual,
 							ship.CurrentThrustRatio.ToString("F3"), ship.Area.Count,
@@ -210,7 +210,7 @@ namespace SaveOurShip2
 					continue;
 
 				baseY += 45;
-				string shipName = bridge.ShipName;
+				string shipName = ship.Name;
 				float strSize = 5 + Text.CalcSize(shipName).x;
 				Rect rect2 = new Rect(screenHalf - 430 - strSize, baseY - 40, 395 + strSize, 35);
 				Widgets.DrawMenuSection(rect2);
@@ -1380,14 +1380,18 @@ namespace SaveOurShip2
 		}
 		public static void Postfix(Building rootBuilding, ref IEnumerable<string> __result)
 		{
+			__result = Reasons(rootBuilding, false);
+		}
+		//travel: flight to another place without going to orbit
+		public static List<string> Reasons(Building rootBuilding, bool travel)
+		{
 			List<string> newResult = new List<string>();
-			__result = newResult;
 			SpaceShipCache ship = ((Building_ShipBridge)rootBuilding).Ship;
 			if (ship == null)
 			{
 				Log.Error("SOS2: ship is null in FindLaunchFailReasons");
 				newResult.Add("SOS.NeedGravEngine".Translate());
-				return;
+				return newResult;
 			}
 
 			//ships take off and land as gravships
@@ -1404,13 +1408,15 @@ namespace SaveOurShip2
 			{
 				newResult.Add("SOS.MultipleGravEngines".Translate());
 			}
+			if (VGECompat.InAnomaly(rootBuilding.Map))
+				newResult.Add("VGE_CannotLaunchGravAnomaly".Translate().CapitalizeFirst());
 			if (ship.Engines.NullOrEmpty() || !ship.Engines.Any(e => e.CanFire()))
-				newResult.Add("ShipReportMissingPart".Translate() + ": " + ThingDefOf.Ship_Engine.label);
+				newResult.Add("ShipReportMissingPart".Translate() + ": " + ThingDefOf.SmallThruster.label);
 			// TODO: Need to calculate fuel burned during takoff animation and include that into this check.
 			// Now 5% of normall takoff cost or 100% of grav takeoff is extremely rough approximation. Gravlike uses such huge nubmer 
 			// because of different design with < 1 TWR.
 			// This check is not good, but previous check was even worse and requuired waay too much when grav engine is involved
-			float veryRoughMassEstimation = Mathf.Min(ship.MassActual * 1.05f, ship.MassTakeoff * 2.0f);
+			float veryRoughMassEstimation = travel ? ship.TravelFuel : Mathf.Min(ship.MassActual * 1.05f, ship.MassTakeoff * 2.0f);
 			float fuel = ship.FuelNeeded(true);
 			if (fuel < veryRoughMassEstimation)
 				newResult.Add("SoS.NeedsMoreFuel".Translate(fuel, veryRoughMassEstimation));
@@ -1427,6 +1433,7 @@ namespace SaveOurShip2
 					newResult.Add("SoS.LaunchFailPawns".Translate(p.Name?.ToStringShort ?? p.KindLabel ?? ""));
 				}
 			}
+			return newResult;
 		}
 		//the heavier the ship, the better consoles and the more crew it needs
 		private static void AddMissingConsoles(SpaceShipCache ship, List<string> reasons)
@@ -1541,10 +1548,11 @@ namespace SaveOurShip2
 	[HarmonyPatch(typeof(WorkGiver_ConstructDeliverResources), "ShouldRemoveExistingFloorFirst")]
 	public static class DontRemoveShipFloors
 	{
+		[HarmonyPriority(Priority.Last)] //Vanilla Gravship Expanded wants to remove damaged substructure first, a console on it would be destroyed
 		public static void Postfix(Blueprint blue, ref bool __result)
 		{
 			var t = blue.Map.terrainGrid.TerrainAt(blue.Position);
-			if (t == TerrainDefOf.Substructure || t == ResourceBank.TerrainDefOf.VGE_GravshipSubscaffold || t == ResourceBank.TerrainDefOf.FakeFloorInsideShipArchotech || t == ResourceBank.TerrainDefOf.FakeFloorInsideShipMech)
+			if (t == TerrainDefOf.Substructure || t == ResourceBank.TerrainDefOf.VGE_GravshipSubscaffold || t == VanillaGravshipExpanded.VGEDefOf.VGE_DamagedSubstructure || t == ResourceBank.TerrainDefOf.FakeFloorInsideShipArchotech || t == ResourceBank.TerrainDefOf.FakeFloorInsideShipMech)
 			{
 				__result = false;
 			}
@@ -1695,6 +1703,8 @@ namespace SaveOurShip2
 							var ship = mapComp.ShipsOnMap[mapComp.MapShipCells[vec].Item1];
 							if (ship.Buildings.Contains(__instance))
 							{
+								if (__instance is Building_ShipAirlock airlock && (mode == DestroyMode.KillFinalize || mode == DestroyMode.KillFinalizeLeavingsOnly) && !ship.IsWreck && ship.FoamDistributors.Any() && airlock.Outerdoor()) //autodoors are no ship parts, hull foam closes the hole like in a wall
+									ship.BuildingsToFoam.Add(new Tuple<bool, IntVec3, int>(true, vec, mapComp.MapShipCells[vec].Item2));
 								ship.RemoveFromCache(__instance, mode);
 							}
 						}
@@ -4690,9 +4700,9 @@ namespace SaveOurShip2
 				actualDef = constructible.def;
 			if (actualDef == ResourceBank.ThingDefOf.ShipHullTile)
 				__result = false;
-			else if (actualDef == ResourceBank.ThingDefOf.Ship_Beam && (t.def == ResourceBank.ThingDefOf.Ship_Beam_Wrecked || t.def == ResourceBank.ThingDefOf.HullFoamWall))
+			else if ((actualDef == ResourceBank.ThingDefOf.Ship_Beam || actualDef == ThingDefOf.GravshipHull) && (t.def == ResourceBank.ThingDefOf.Ship_Beam_Wrecked || t.def == ResourceBank.ThingDefOf.HullFoamWall))
 				__result = false;
-			else if (actualDef == ResourceBank.ThingDefOf.ShipAirlock && t.def == ResourceBank.ThingDefOf.ShipAirlockWrecked)
+			else if ((actualDef == ResourceBank.ThingDefOf.ShipAirlock || actualDef == EP_DefOf.Autodoor) && t.def == ResourceBank.ThingDefOf.ShipAirlockWrecked)
 				__result = false;
 		}
 	}
@@ -5019,6 +5029,11 @@ namespace SaveOurShip2
 		public static void Postfix(IntVec3 cell, Map map, bool interactionSpot, ThingDef shuttleDef, ref string __result)
         {
 			// Log.Message(shuttleDef.defName);
+			if (__result == null && !interactionSpot && PassengerShuttleBay.UnderShipRoof(cell, map))
+			{
+				__result = "BlockedByRoof".Translate().CapitalizeFirst();
+				return;
+			}
 			if (shuttleDef.defName == "PassengerShuttle")
             {
 				if (__result == null || !cell.InBounds(map))
@@ -5031,7 +5046,12 @@ namespace SaveOurShip2
 					return;
 				}
 				CellRect rect = CellRect.SingleCell(cell);
-				if (bay.TryGetComp<CompShipBay>().CanFitShuttleAt(rect))
+				Thing obstacle = PassengerShuttleBay.ObstacleAt(cell, map, bay);
+				if (obstacle != null)
+				{
+					__result = "BlockedBy".Translate(obstacle).CapitalizeFirst();
+				}
+				else if (bay.TryGetComp<CompShipBay>().CanFitShuttleAt(rect))
 				{
 					__result = null;
 				}

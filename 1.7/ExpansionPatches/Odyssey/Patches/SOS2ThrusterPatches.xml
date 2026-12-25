@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Patch>
+
+    <!-- the thrusters of gravships are engines of a ship, see CompThrusterTrail. The electric ones are in Vanilla Gravship Expanded chapter 2 -->
+
+    <!-- small thrusters -->
+
+    <Operation Class="PatchOperationAdd">
+        <xpath>Defs/ThingDef[defName="SmallThruster" or defName="VGE_SmallElectricThruster"]/comps</xpath>
+        <value>
+            <li Class="SaveOurShip2.CompProps_ShipCachePart"/>
+            <li Class="SaveOurShip2.CompProps_EngineTrail">
+                <compClass>SaveOurShip2.CompThrusterTrail</compClass>
+                <thrust>1</thrust>
+                <fuelUse>1</fuelUse>
+                <mass>360</mass>
+                <takeOff>true</takeOff>
+            </li>
+        </value>
+    </Operation>
+
+    <Operation Class="PatchOperationReplace">
+        <xpath>Defs/ThingDef[defName="SmallThruster"]/description</xpath>
+        <value>
+            <description>A small astrofuel thruster that can launch ships into orbit. It takes astrofuel from tanks that are connected to it with pipes. The area behind it has to be free of large buildings and of the ship itself. Each one also raises the maximum size of the gravship a little.\n\nThrust: 500\nFuel use: 1 astrofuel/s</description>
+        </value>
+    </Operation>
+
+    <Operation Class="PatchOperationReplace">
+        <xpath>Defs/ThingDef[defName="VGE_SmallElectricThruster"]/description</xpath>
+        <value>
+            <description>A small electric thruster that can launch ships into orbit. It needs no fuel, only its own battery, which charges from the power net. The area behind it has to be free of large buildings and of the ship itself. Its low energy footprint makes it less likely that the gravship is detected during travel.\n\nThrust: 500\nPower use: 20 Wd/s\nA full battery is worth 130 astrofuel</description>
+        </value>
+        <success>Always</success>
+    </Operation>
+
+    <!-- large thrusters -->
+
+    <Operation Class="PatchOperationAdd">
+        <xpath>Defs/ThingDef[defName="LargeThruster" or defName="VGE_LargeElectricThruster"]/comps</xpath>
+        <value>
+            <li Class="SaveOurShip2.CompProps_ShipCachePart"/>
+            <li Class="SaveOurShip2.CompProps_EngineTrail">
+                <compClass>SaveOurShip2.CompThrusterTrail</compClass>
+                <thrust>2</thrust>
+                <fuelUse>2</fuelUse>
+                <mass>540</mass>
+                <takeOff>true</takeOff>
+            </li>
+        </value>
+    </Operation>
+
+    <Operation Class="PatchOperationReplace">
+        <xpath>Defs/ThingDef[defName="LargeThruster"]/description</xpath>
+        <value>
+            <description>An advanced astrofuel thruster with a heat-resistant vacstone liner. It is twice as strong as the small one. It takes astrofuel from tanks that are connected to it with pipes. The area behind it has to be free of large buildings and of the ship itself. Each one also raises the maximum size of the gravship a little.\n\nRequires vacstone blocks, which can be obtained from orbital asteroids.\n\nThrust: 1000\nFuel use: 2 astrofuel/s</description>
+        </value>
+    </Operation>
+
+    <Operation Class="PatchOperationReplace">
+        <xpath>Defs/ThingDef[defName="VGE_LargeElectricThruster"]/description</xpath>
+        <value>
+            <description>An advanced electric thruster with a heat-resistant vacstone liner. It is twice as strong as the small one. It needs no fuel, only its own battery, which charges from the power net. The area behind it has to be free of large buildings and of the ship itself. Its low energy footprint makes it less likely that the gravship is detected during travel.\n\nRequires vacstone blocks, which can be obtained from orbital asteroids.\n\nThrust: 1000\nPower use: 40 Wd/s\nA full battery is worth 215 astrofuel</description>
+        </value>
+        <success>Always</success>
+    </Operation>
+
+    <!-- giant thrusters -->
+
+    <Operation Class="PatchOperationAdd">
+        <xpath>Defs/ThingDef[defName="VGE_GiantThruster" or defName="VGE_GiantElectricThruster"]/comps</xpath>
+        <value>
+            <li Class="SaveOurShip2.CompProps_ShipCachePart"/>
+            <li Class="SaveOurShip2.CompProps_EngineTrail">
+                <compClass>SaveOurShip2.CompThrusterTrail</compClass>
+                <thrust>4</thrust>
+                <fuelUse>4</fuelUse>
+                <mass>1080</mass>
+                <takeOff>true</takeOff>
+            </li>
+        </value>
+    </Operation>
+
+    <Operation Class="PatchOperationReplace">
+        <xpath>Defs/ThingDef[defName="VGE_GiantThruster"]/description</xpath>
+        <value>
+            <description>A massive, reinforced astrofuel thruster built with advanced alloys and ultra-dense vacstone plating. It is four times as strong as the small one. It takes astrofuel from tanks that are connected to it with pipes. The area behind it has to be free of large buildings and of the ship itself. Each one also raises the maximum size of the gravship a little.\n\nRequires vacstone blocks, which can be obtained from orbital asteroids.\n\nThrust: 2000\nFuel use: 4 astrofuel/s</description>
+        </value>
+    </Operation>
+
+    <Operation Class="PatchOperationReplace">
+        <xpath>Defs/ThingDef[defName="VGE_GiantElectricThruster"]/description</xpath>
+        <value>
+            <description>A massive, reinforced electric thruster built with advanced alloys and ultra-dense vacstone plating. It is four times as strong as the small one. It needs no fuel, only its own battery, which charges from the power net. The area behind it has to be free of large buildings and of the ship itself. Its low energy footprint makes it less likely that the gravship is detected during travel.\n\nRequires vacstone blocks, which can be obtained from orbital asteroids.\n\nThrust: 2000\nPower use: 80 Wd/s\nA full battery is worth 430 astrofuel</description>
+        </value>
+        <success>Always</success>
+    </Operation>
+
+    <!-- all thrusters. The other engines have the same range and no limit too -->
+
+    <Operation Class="PatchOperationAdd">
+        <xpath>Defs/ThingDef[defName="SmallThruster" or defName="VGE_SmallElectricThruster" or defName="LargeThruster" or defName="VGE_LargeElectricThruster" or defName="VGE_GiantThruster" or defName="VGE_GiantElectricThruster"]</xpath>
+        <value>
+            <tickerType>Normal</tickerType>
+            <placeWorkers>
+                <li>SaveOurShip2.PlaceWorker_ShipThruster</li>
+            </placeWorkers>
+        </value>
+    </Operation>
+
+    <Operation Class="PatchOperationAdd">
+        <xpath>Defs/ThingDef[defName="SmallThruster" or defName="LargeThruster" or defName="VGE_GiantThruster"]</xpath>
+        <value>
+            <drawerType>MapMeshAndRealTime</drawerType>
+        </value>
+    </Operation>
+
+    <Operation Class="PatchOperationAdd">
+        <xpath>Defs/ThingDef[defName="SmallThruster" or defName="VGE_SmallElectricThruster" or defName="LargeThruster" or defName="VGE_LargeElectricThruster" or defName="VGE_GiantThruster" or defName="VGE_GiantElectricThruster"][not(building)]</xpath>
+        <value>
+            <building/>
+        </value>
+    </Operation>
+
+    <Operation Class="PatchOperationAdd">
+        <xpath>Defs/ThingDef[defName="SmallThruster" or defName="VGE_SmallElectricThruster" or defName="LargeThruster" or defName="VGE_LargeElectricThruster" or defName="VGE_GiantThruster" or defName="VGE_GiantElectricThruster"]/building</xpath>
+        <value>
+            <shipPart>true</shipPart>
+        </value>
+    </Operation>
+
+    <Operation Class="PatchOperationReplace">
+        <xpath>Defs/ThingDef[defName="SmallThruster" or defName="VGE_SmallElectricThruster" or defName="LargeThruster" or defName="VGE_LargeElectricThruster" or defName="VGE_GiantThruster" or defName="VGE_GiantElectricThruster"]/comps/li/maxSimultaneous</xpath>
+        <value>
+            <maxSimultaneous>99</maxSimultaneous>
+        </value>
+    </Operation>
+
+    <Operation Class="PatchOperationReplace">
+        <xpath>Defs/ThingDef[defName="VGE_GiantThruster"]/comps/li/statOffsets/GravshipRange</xpath>
+        <value>
+            <GravshipRange>112</GravshipRange>
+        </value>
+    </Operation>
+
+    <!-- a start ship of chapter 2 has only this tank and has to reach space with it -->
+
+    <Operation Class="PatchOperationReplace">
+        <xpath>Defs/ThingDef[defName="VGE_AuxiliaryAstrofuelTank"]/comps/li[@Class="PipeSystem.CompProperties_ResourceStorage"]/storageCapacity</xpath>
+        <value>
+            <storageCapacity>300</storageCapacity>
+        </value>
+        <success>Always</success>
+    </Operation>
+
+</Patch>

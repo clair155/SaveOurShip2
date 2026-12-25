@@ -41,6 +41,11 @@ namespace SaveOurShip2
 			return MaterialAtlasPool256.SubMaterialFromAtlas(this.subGraphic.MatSingleFor(thing), (thing.Position.x % 16) + (16 * (thing.Position.z % 16)));
 		}
 
+		public Material MatForCell(IntVec3 c, Map map) //for floor that has no building
+		{
+			return MaterialAtlasPool256.SubMaterialFromAtlas(this.subGraphic.MatSingle, ((c.GetRoom(map)?.ID ?? 0) * 16 + (c.x % 16) + (16 * (c.z % 16))) % 256);
+		}
+
 		public Graphic_256(Graphic subGraphic)
 		{
 			this.subGraphic = subGraphic;

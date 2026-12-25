@@ -126,7 +126,7 @@ namespace SaveOurShip2
 
 		private string GetContentPackDescription(ShipDef ship)
 		{
-			if (ship == null || ship.modContentPack.Name == "Save Our Ship 2")
+			if (ship?.modContentPack == null || ship.modContentPack.Name == "Save Our Ship 2") //a design that a patch replaced has no pack
 			{
 				return "";
 			}
@@ -222,7 +222,7 @@ namespace SaveOurShip2
 					else
 						Find.LetterStack.ReceiveLetter("SoS.FoundOrbitalSite".Translate(), DescVersion.Translate(TranslatableStrings.FoundSiteAI), LetterDefOf.PositiveEvent);
 				}
-				else //asteroids, sats
+				else if (!Rand.Bool || !OdysseySites.TryFind(parent.Map)) //asteroids, sats
 				{
 					Slate slate = new Slate();
 					slate.Set<Map>("map", this.parent.Map, false);
@@ -244,9 +244,9 @@ namespace SaveOurShip2
 				if (Rand.Chance((float)ModSettings_SoS.navyShipChance))
 				{
 					NavyDef navy = ShipInteriorMod2.ValidRandomNavy(Faction.OfPlayer);
-					if (navy != null)
+					if (navy != null && navy.spaceShipDefs.Any(def => def.spaceSite && !def.neverRandom && def.rarityLevel <= rarity)) //some have no stations
 					{
-						ship.derelictShip = navy.spaceShipDefs.Where(def => def.spaceSite && !def.neverRandom && def.rarityLevel <= Rand.RangeInclusive(1, 2)).RandomElement();
+						ship.derelictShip = navy.spaceShipDefs.Where(def => def.spaceSite && !def.neverRandom && def.rarityLevel <= rarity).RandomElement();
 						ship.shipFaction = Find.FactionManager.AllFactions.Where(f => navy.factionDefs.Contains(f.def)).RandomElement();
 						ship.spaceNavyDef = navy;
 						if (ship.derelictShip?.neverWreck ?? false)

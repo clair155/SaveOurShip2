@@ -39,9 +39,7 @@ namespace SaveOurShip2
 			}
 			foreach (IntVec3 vec in border)
 			{
-				Thing wall = ThingMaker.MakeThing(ResourceBank.ThingDefOf.Ship_Beam);
-				wall.SetFaction(Faction.OfMechanoids);
-				GenSpawn.Spawn(wall, vec, map);
+				ShipDesignParts.SpawnHull(map, vec, Faction.OfMechanoids);
 			}
 			Thing core = ThingMaker.MakeThing(ThingDef.Named("Space_Satellite_Core"));
 			core.SetFaction(Faction.OfMechanoids);
@@ -58,7 +56,7 @@ namespace SaveOurShip2
 			solar.SetFaction(Faction.OfMechanoids);
 			GenSpawn.Spawn(solar, new IntVec3(c.x, 0, c.z+radius), map);
 			solar.Rotation = Rot4.South;
-			GenSpawn.Spawn(ResourceBank.ThingDefOf.ShipAirlock, new IntVec3(c.x, 0, c.z - radius), map);
+			GenSpawn.Spawn(ThingMaker.MakeThing(EP_DefOf.Autodoor, ThingDefOf.Plasteel), new IntVec3(c.x, 0, c.z - radius), map);
 		}
 	}
 }

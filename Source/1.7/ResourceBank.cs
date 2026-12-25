@@ -473,7 +473,8 @@ namespace SaveOurShip2
 				ThingDefOf.Ship_BeamMech_Unpowered,
 				ThingDefOf.Ship_BeamArchotech,
 				ThingDefOf.Ship_BeamArchotech_Unpowered,
-				ThingDefOf.Ship_Beam_Wrecked
+				ThingDefOf.Ship_Beam_Wrecked,
+				RimWorld.ThingDefOf.GravshipHull
 		};
 
 		public static readonly List<ThingDef> CornerDefs = new List<ThingDef>()
@@ -503,6 +504,7 @@ namespace SaveOurShip2
 		{
 			// ResourceBank.ThingDefOf
 			ResourceBank.ThingDefOf.ShipAirlock,
+			EP_DefOf.Autodoor,
 			ResourceBank.ThingDefOf.ShipAirlockBeam,
 			ResourceBank.ThingDefOf.ShipInside_SolarGenerator,
 			ResourceBank.ThingDefOf.Ship_Engine,

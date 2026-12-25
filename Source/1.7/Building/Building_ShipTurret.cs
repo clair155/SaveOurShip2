@@ -428,7 +428,7 @@ namespace SaveOurShip2
 						if (mapComp.OriginMapComp.MapRootListAll.Any(b => !b.Destroyed))
 							shipTarget = compToTarget.MapRootListAll.RandomElement();
 						else
-							shipTarget = compToTarget.map.listerBuildings.allBuildingsColonist.RandomElement();
+							shipTarget = ShipFloor.RandomTarget(compToTarget, compToTarget.map.listerBuildings.allBuildingsColonist);
 					}
 				}
 				if (shipTarget.IsValid)
@@ -510,6 +510,8 @@ namespace SaveOurShip2
 				{
 					return false;
 				}
+				if (ShipFloor.At(Map, t.Position))
+					return false;
 				foreach (Thing thing in t.Position.GetThingList(Map))
 				{
 					if (thing is Building b && b.def.building.shipPart)

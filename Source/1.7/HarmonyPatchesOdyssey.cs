@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
@@ -23,10 +24,18 @@ namespace SaveOurShip2
 			return instructions.MethodReplacer(AccessTools.Method(typeof(GravshipUtility), "TravelTo"), AccessTools.Method(typeof(MakeShipNotTravel), "TravelTo"));
 		}
 
+		[HarmonyPriority(Priority.First)] //Vanilla Gravship Expanded would ask if the player wants to settle in the empty space
+		public static void Prefix(WorldComponent_GravshipController __instance)
+		{
+			if (__instance.map.IsSOS2Space()) //ShipInFlight.StartTravel removes it
+				__instance.mapHasGravAnchor = true;
+		}
+
 		public static void TravelTo(Gravship gravship, PlanetTile oldTile, PlanetTile newTile)
 		{
 			if (!ShipInteriorMod2.LaunchShipFlag)
 			{
+				ShipInFlight.Of(gravship)?.StartTravel();
 				GravshipUtility.TravelTo(gravship, oldTile, newTile);
 				return;
 			}
@@ -43,7 +52,8 @@ namespace SaveOurShip2
 	{
 		public static bool Prefix(Gravship __instance)
 		{
-			return __instance.destinationTile.Valid;
+			//two ships can not arrive in the same tick, the second landing marker would replace the first one
+			return __instance.destinationTile.Valid && !ShipInteriorMod2.ShipOnItsWay && !ShipInteriorMod2.LaunchShipFlag && !LongEventHandler.AnyEventNowOrWaiting;
 		}
 	}
 
@@ -149,19 +159,18 @@ namespace SaveOurShip2
 	{
 		public static void Prefix(Building_GravEngine engine)
 		{
-			PostSetupAfterPlacing.Forget();
+			ShipInFlight.End(engine);
 			SpaceShipCache ship = ShipInteriorMod2.GetShipFromGrav(engine);
 			if (ship == null)
 				return;
-			PostSetupAfterPlacing.Ship = ship;
-			PostSetupAfterPlacing.GravArea.AddRange(engine.ValidSubstructure);
+			HashSet<IntVec3> gravArea = engine.ValidSubstructure.ToHashSet();
 			foreach (Building building in ship.Buildings.Where(b => b.def.building.isAttachment)) //docking clamps have no floor, they come along with their wall
 			{
 				Thing wall = GenConstruct.GetWallAttachedTo(building);
-				if (wall != null && PostSetupAfterPlacing.GravArea.Contains(wall.Position))
-					PostSetupAfterPlacing.GravArea.Add(building.Position);
+				if (wall != null && gravArea.Contains(wall.Position))
+					gravArea.Add(building.Position);
 			}
-			PostSetupAfterPlacing.Engines.AddRange(PostSetupAfterPlacing.EnginesInUse(ship));
+			ShipInFlight flight = ShipInFlight.Start(engine, ship, gravArea);
 
 			Map map = engine.Map;
 			ShipMapComp mapComp = map.GetComponent<ShipMapComp>();
@@ -172,7 +181,12 @@ namespace SaveOurShip2
 			ShipInteriorMod2.MoveShipFlag = moving;
 			if (map.IsSOS2Space())
 				return;
-			foreach (CompEngineTrail shipEngine in PostSetupAfterPlacing.Engines)
+			if (!moving && !ShipInteriorMod2.LaunchShipFlag)
+			{
+				SpaceShipCache.ConsumeFuel(flight.Engines, ship.TakeoffFuel);
+				flight.TakeoffPaid = true;
+			}
+			foreach (CompEngineTrail shipEngine in flight.Engines)
 				GenExplosion.DoExplosion(shipEngine.ExhaustPos, map, 3.9f, shipEngine.BurnsAstrofuel ? EP_DefOf.VGE_AstrofireDamage : DamageDefOf.Flame, null);
 		}
 	}
@@ -183,32 +197,16 @@ namespace SaveOurShip2
 	[HarmonyPatch(typeof(WorldComponent_GravshipController), "PlaceGravship")]
 	public static class PostSetupAfterPlacing
 	{
-		public static SpaceShipCache Ship; //not saved, a game that was saved while the landing place was picked does not have it
-		public static readonly List<CompEngineTrail> Engines = new List<CompEngineTrail>();
-		public static readonly HashSet<IntVec3> GravArea = new HashSet<IntVec3>();
-
-		public static void Forget()
-		{
-			Ship = null;
-			Engines.Clear();
-			GravArea.Clear();
-		}
-
-		public static IEnumerable<CompEngineTrail> EnginesInUse(SpaceShipCache ship)
-		{
-			return ship.Engines.Where(e => e.flickComp.SwitchIsOn && !e.Props.energy && !e.Props.reactionless && e.refuelComp.Fuel > 0 && e.Props.takeOff);
-		}
-
 		public static void Prefix()
 		{
 			ShipInteriorMod2.MoveShipFlag = true; //it is off if something else was moved or removed while the landing place was picked
 		}
 		//the postfix does not run after an error, the flags would stay on until a game is loaded
-		public static void Finalizer(Exception __exception)
+		public static void Finalizer(Exception __exception, Gravship gravship)
 		{
 			if (__exception == null)
 				return;
-			Forget();
+			ShipInFlight.End(gravship.Engine);
 			ShipInteriorMod2.ResetMoveFlags();
 		}
 		public static void Postfix(Gravship gravship, IntVec3 root, Map map)
@@ -217,49 +215,55 @@ namespace SaveOurShip2
 			try
 			{
 				bool arrived = ShipInteriorMod2.ArriveShipFlag;
-				Map sourceMap = Ship?.Map;
+				ShipInFlight flight = ShipInFlight.Of(gravship);
+				Map sourceMap = flight?.Ship.Map; //not known after loading
 				bool sourceIsSpace = sourceMap == null || sourceMap.IsSOS2Space();
-				bool moved = map != sourceMap || root != gravship.originalPosition || gravship.Rotation != Rot4.North;
-				bool complete = true;
-				if (Ship != null)
-					complete = MoveCache(gravship, root, map, targetMapComp);
-				else if (!FindShip(gravship.Engine, targetMapComp))
+				bool takeoffPaid = flight?.TakeoffPaid ?? false;
+				bool moved = takeoffPaid || map != sourceMap || root != gravship.originalPosition || gravship.Rotation != Rot4.North;
+				if (flight == null) //saved while the ship was on its way, all of its parts are new here
+					targetMapComp.RecacheFromRoots();
+				else
+					MoveCache(flight, gravship, root, map, targetMapComp);
+				SpaceShipCache ship = flight?.Ship ?? ShipInteriorMod2.GetShipFromGrav(gravship.Engine);
+				if (ship == null)
 					return; //not a SOS2 ship
+				if (flight == null)
+					map.GetComponent<ShipFloorComp>()?.Moved(ship.Area);
+				if (gravship.Engine.def == ResourceBank.ThingDefOf.TempGravEngine && !ship.GravEngines.Contains(gravship.Engine))
+					ship.AddToCache(gravship.Engine); //the next tick of the ship finds and removes it
 
-				if (moved && Ship.Core != null)
+				if (moved && ship.Core != null)
 				{
 					float fuel;
-					if (!sourceIsSpace)
-						fuel = Ship.MassTakeoff * (ShipInteriorMod2.pctFuelTakeoff - ShipInteriorMod2.pctFuelTakeoffPerOptimizer * Ship.EffectiveFuelOptimizerCount);
+					if (flight == null && ShipInteriorMod2.FuelDue >= 0f) //the ship can be a part of another one by now
+						fuel = ShipInteriorMod2.FuelDue;
+					else if (!sourceIsSpace && !takeoffPaid)
+						fuel = ship.TakeoffFuel;
 					else if (!map.IsSOS2Space())
-						fuel = Ship.MassActual * ShipInteriorMod2.pctFuelLand;
+						fuel = ship.LandingFuel;
 					else if (map == sourceMap || sourceMap == null && !arrived)
-						fuel = Ship.MassActual * ShipInteriorMod2.pctFuelLocal;
+						fuel = ship.MassActual * ShipInteriorMod2.pctFuelLocal;
 					else
-						fuel = Ship.MassActual * ShipInteriorMod2.pctFuelMap;
-					SpaceShipCache.ConsumeFuel(Engines, fuel);
+						fuel = ship.MassActual * ShipInteriorMod2.pctFuelMap;
+					SpaceShipCache.ConsumeFuel(flight?.Engines ?? gravship.Things.Select(t => t.TryGetComp<CompEngineTrail>()).Where(e => e != null && e.Props.takeOff), fuel);
 				}
 				if (moved && arrived)
 					gravship.Engine.cooldownCompleteTick = GenTicks.TicksGame + (int)GravshipUtility.LaunchCooldownFromQuality(gravship.Engine.launchInfo?.quality ?? 1f);
 
-				if (!complete) //parts without a connection to the grav engine stayed behind, both sides are new ships now
+				if (flight != null && !flight.Complete) //parts without a connection to the grav engine stayed behind, both sides are new ships now
 				{
-					if (map != sourceMap && Find.Maps.Contains(sourceMap))
+					if (map != sourceMap && !takeoffPaid && Find.Maps.Contains(sourceMap))
 						sourceMap.GetComponent<ShipMapComp>().RecacheFromRoots();
 					targetMapComp.RecacheFromRoots();
 				}
 				else if (map.IsSOS2Space())
-					MergeWithNeighbours(targetMapComp);
+					MergeWithNeighbours(ship, targetMapComp);
 
 				if (!map.IsSOS2Space() && sourceIsSpace)
 					ShipInteriorMod2.RemoveSpaceMapIfEmpty(sourceMap); //not known after loading, a transit map without ships removes itself
 
-				if (map.IsSOS2Space() && (sourceMap == null || !sourceIsSpace)) //joined a ship in space from the ground
-				{
-					SpaceShipCache joined = ShipInteriorMod2.GetShipFromGrav(gravship.Engine); //Ship is outdated after merging or splitting
-					if (joined != null)
-						ShipInteriorMod2.ForbidOuterAirlocks(joined);
-				}
+				if (map.IsSOS2Space() && (sourceMap == null || !sourceIsSpace)) //came from the ground. The ship that was here already does not fly
+					ShipInteriorMod2.CloseHull(gravship.Things.OfType<Building>());
 				if (ShipInteriorMod2.HoverShipFlag)
 					targetMapComp.Hovering = true;
 				if (ShipInteriorMod2.CrashShipFlag)
@@ -273,7 +277,7 @@ namespace SaveOurShip2
 			}
 			finally
 			{
-				Forget();
+				ShipInFlight.End(gravship.Engine);
 				targetMapComp.Ship = null;
 				targetMapComp.heatGridDirty = true;
 				targetMapComp.EngineRot = -1; //the ship can have a new direction
@@ -282,69 +286,52 @@ namespace SaveOurShip2
 			}
 		}
 
-		//gives the cells of the ship to their new places, false if not all of the ship came along
-		private static bool MoveCache(Gravship gravship, IntVec3 root, Map map, ShipMapComp targetMapComp)
+		//gives the cells of the ship to their new places
+		private static void MoveCache(ShipInFlight flight, Gravship gravship, IntVec3 root, Map map, ShipMapComp targetMapComp)
 		{
-			ShipMapComp sourceMapComp = Ship.Map.GetComponent<ShipMapComp>();
-			Dictionary<IntVec3, Tuple<int, int>> cells = new Dictionary<IntVec3, Tuple<int, int>>();
-			bool complete = true;
-			foreach (IntVec3 cell in Ship.Area)
+			SpaceShipCache ship = flight.Ship;
+			flight.LeaveCache();
+			targetMapComp.ShipsOnMap[ship.Index] = ship;
+			ship.Map = map;
+			ship.Area.Clear();
+			foreach (KeyValuePair<IntVec3, Tuple<int, int>> oldCell in flight.OldCells)
 			{
-				if (!GravArea.Contains(cell))
+				IntVec3 cell = PrefabUtility.GetAdjustedLocalPosition(oldCell.Key - gravship.originalPosition, gravship.Rotation) + root;
+				int other = targetMapComp.ShipIndexOnVec(cell);
+				if (other != -1 && other != ship.Index) //landed on the floor of another ship
 				{
-					complete = false;
-					continue;
+					targetMapComp.ShipsOnMap[other].RemoveFloor(cell);
+					targetMapComp.ShipsOnMap[other].Area.Remove(cell);
 				}
-				if (sourceMapComp.MapShipCells.TryGetValue(cell, out Tuple<int, int> indexAndPath))
-					cells[PrefabUtility.GetAdjustedLocalPosition(cell - gravship.originalPosition, gravship.Rotation) + root] = indexAndPath;
-				sourceMapComp.MapShipCells.Remove(cell);
+				targetMapComp.MapShipCells[cell] = oldCell.Value;
+				ship.Area.Add(cell);
 			}
-			if (map != Ship.Map)
-			{
-				sourceMapComp.ShipsOnMap.Remove(Ship.Index);
-				targetMapComp.ShipsOnMap[Ship.Index] = Ship;
-				Ship.Map = map;
-			}
-			Ship.Area.Clear();
-			foreach (KeyValuePair<IntVec3, Tuple<int, int>> cell in cells)
-			{
-				targetMapComp.MapShipCells[cell.Key] = cell.Value;
-				Ship.Area.Add(cell.Key);
-			}
-			List<Tuple<ThingDef, IntVec3, Rot4>> destroyed = Ship.BuildingsDestroyed.ToList();
-			Ship.BuildingsDestroyed.Clear();
+			List<Tuple<ThingDef, IntVec3, Rot4>> destroyed = ship.BuildingsDestroyed.ToList();
+			ship.BuildingsDestroyed.Clear();
 			foreach (Tuple<ThingDef, IntVec3, Rot4> building in destroyed)
 			{
 				//same rule as for the buildings of the gravship
 				ThingDef def = building.Item1;
 				IntVec3 position = building.Item2 - gravship.originalPosition;
 				if (def.rotatable || def.size.x != def.size.z)
-					Ship.BuildingsDestroyed.Add(new Tuple<ThingDef, IntVec3, Rot4>(def, PrefabUtility.GetAdjustedLocalPosition(position, gravship.Rotation) + root, new Rot4(building.Item3.AsInt + gravship.Rotation.AsInt)));
+					ship.BuildingsDestroyed.Add(new Tuple<ThingDef, IntVec3, Rot4>(def, PrefabUtility.GetAdjustedLocalPosition(position, gravship.Rotation) + root, new Rot4(building.Item3.AsInt + gravship.Rotation.AsInt)));
 				else
-					Ship.BuildingsDestroyed.Add(new Tuple<ThingDef, IntVec3, Rot4>(def, PrefabUtility.GetAdjustedThingLocalPosition(def, gravship.Rotation, position) + root, building.Item3));
+					ship.BuildingsDestroyed.Add(new Tuple<ThingDef, IntVec3, Rot4>(def, PrefabUtility.GetAdjustedThingLocalPosition(def, gravship.Rotation, position) + root, building.Item3));
 			}
-			return complete;
+			ship.RefreshFloor(ship.Area);
+			foreach (Building building in ship.Buildings.Where(b => !b.Spawned || b.Map != map || !b.OccupiedRect().Any(c => ship.Area.Contains(c))).ToList()) //partly over a hole in the floor, it stayed behind
+				ship.RemoveFromCache(building, DestroyMode.Vanish);
 		}
 
-		private static bool FindShip(Building_GravEngine engine, ShipMapComp mapComp)
+		private static void MergeWithNeighbours(SpaceShipCache ship, ShipMapComp mapComp)
 		{
-			mapComp.RecacheFromRoots();
-			Ship = ShipInteriorMod2.GetShipFromGrav(engine);
-			if (Ship == null)
-				return false;
-			Engines.AddRange(EnginesInUse(Ship));
-			return true;
-		}
-
-		private static void MergeWithNeighbours(ShipMapComp mapComp)
-		{
-			HashSet<int> ships = new HashSet<int> { Ship.Index };
-			foreach (IntVec3 cell in Ship.Area)
+			HashSet<int> ships = new HashSet<int> { ship.Index };
+			foreach (IntVec3 cell in ship.Area)
 			{
 				foreach (IntVec3 direction in GenAdj.CardinalDirections)
 				{
 					int index = mapComp.ShipIndexOnVec(cell + direction);
-					if (index != -1 && mapComp.ShipsOnMap[index].Faction == Ship.Faction)
+					if (index != -1 && mapComp.ShipsOnMap[index].Faction == ship.Faction)
 						ships.Add(index);
 				}
 			}
@@ -381,6 +368,11 @@ namespace SaveOurShip2
 		{
 			if (!__result.Accepted)
 				return;
+			if (ShipFloor.At(map, cell)) //no building tells the game that there is a ship
+			{
+				__result = "GravshipBlockedByTerrain".Translate(cell.GetTerrain(map));
+				return;
+			}
 			if (map != lastMap) //this runs for each cell of the ship
 			{
 				lastMap = map;
@@ -406,11 +398,16 @@ namespace SaveOurShip2
 	{
 		public static bool Prefix(WorldComponent_GravshipController __instance)
 		{
-			Map sourceMap = PostSetupAfterPlacing.Ship?.Map;
-			if (__instance.landingMap != sourceMap && !__instance.landingMap.IsSOS2Space())
+			Gravship gravship = __instance.landingMarker.gravship;
+			ShipInFlight flight = ShipInFlight.Of(gravship);
+			Map sourceMap = flight?.Ship.Map;
+			if (!__instance.landingMap.IsSOS2Space() && (__instance.landingMap != sourceMap || flight.TakeoffPaid))
+			{
+				ShipInteriorMod2.MoveShipFlag = false; //same as in ShipDestination.LandOnNewMap
 				return true;
+			}
 			if (sourceMap != null)
-				ShipInteriorMod2.ReturnShip(Find.CurrentGravship, sourceMap);
+				ShipInteriorMod2.ReturnShip(gravship, sourceMap);
 			else //only after loading, the old place is not known any more
 				Messages.Message("GravshipLandingMarkerNotPlaced".Translate(), MessageTypeDefOf.RejectInput);
 			return false;
@@ -515,6 +512,8 @@ namespace SaveOurShip2
 			//the ritual has to end before the ship and everyone on it leaves the map
 			if (bridge.RitualArrive)
 				LongEventHandler.QueueLongEvent(() => Arrive(bridge), "GeneratingGravship", false, null);
+			else if (bridge.RitualTile.Valid)
+				LongEventHandler.QueueLongEvent(() => ShipDestination.Travel(bridge, bridge.RitualTile), "GeneratingGravship", false, null);
 			else
 				LongEventHandler.QueueLongEvent(() => Launch(bridge, bridge.RitualHover), "GeneratingMap", false, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
 			return false;
@@ -569,6 +568,21 @@ namespace SaveOurShip2
 		}
 	}
 
+	//the gravlift of Vanilla Gravship Expanded opens the window without BeginLaunchRitual and launches to orbit, not to the place that was chosen last
+	[HarmonyPatch(typeof(Precept_Ritual), "ShowRitualBeginWindow")]
+	public static class ForgetLastDestination
+	{
+		[HarmonyPriority(Priority.First)] //Vanilla Gravship Expanded can skip the method
+		public static void Prefix(TargetInfo targetInfo)
+		{
+			if (!(targetInfo.Thing is Building_ShipBridge bridge))
+				return;
+			bridge.RitualArrive = false;
+			bridge.RitualHover = false;
+			bridge.RitualTile = PlanetTile.Invalid;
+		}
+	}
+
 	//launches start with the buttons of the bridge, these check what the ship needs
 	[HarmonyPatch(typeof(Precept_Ritual), "ShouldShowGizmo")]
 	public static class NoRitualButtonOnBridges
@@ -603,6 +617,43 @@ namespace SaveOurShip2
 		}
 	}
 
+	//parts look for their grav engine once per tick. When a map is loaded or a ship lands, they are asked before the engine is on the map itself:
+	//they would find none in this tick, and the engine would count without its extenders and carry only 500 cells of the ship
+	[HarmonyPatch(typeof(Building_GravEngine), "SpawnSetup")]
+	public static class PartsFindNewEngine
+	{
+		public static void Postfix(Building_GravEngine __instance)
+		{
+			foreach (CompGravshipFacility part in __instance.GravshipComponents)
+				part.lastGotEnginesTick = -1;
+			__instance.ForceSubstructureDirty();
+		}
+	}
+	[HarmonyPatch(typeof(CompGravshipFacility), "PostSpawnSetup")]
+	public static class NewPartFindsEngine
+	{
+		public static void Prefix(CompGravshipFacility __instance)
+		{
+			__instance.lastGotEnginesTick = -1;
+		}
+	}
+
+	//a part tells only the first engine that it is there or gone. Two joined ships are one ship with two engines, and the field of the other one would keep its size
+	[HarmonyPatch]
+	public static class EveryEngineCountsItsParts
+	{
+		public static IEnumerable<MethodBase> TargetMethods()
+		{
+			Type[] arguments = { typeof(CompFacility), typeof(Thing) };
+			yield return AccessTools.Method(typeof(CompGravshipFacility), "Notify_LinkAdded", arguments);
+			yield return AccessTools.Method(typeof(CompGravshipFacility), "Notify_LinkRemoved", arguments);
+		}
+		public static void Postfix(Thing thing)
+		{
+			(thing as Building_GravEngine)?.ForceSubstructureDirty();
+		}
+	}
+
 	[HarmonyPatch(typeof(PlaceWorker_InRangeOfGravEngine), "AllowsPlacing")]
 	public static class DisableFootprint2
 	{
@@ -622,51 +673,6 @@ namespace SaveOurShip2
 		}
 	}
 
-	//substructure from other sources becomes a hull tile, the tile lays its own floor
-	[HarmonyPatch(typeof(TerrainGrid), "SetFoundation")]
-	public static class ReplaceSubstructure
-	{
-		public static bool Prefix(TerrainGrid __instance, IntVec3 c, TerrainDef newTerr)
-		{
-			if (GravshipPlacementUtility.placingGravship)
-				return true;
-			ThingDef tile;
-			bool subarmor = newTerr != null && newTerr == ResourceBank.TerrainDefOf.VGE_GravshipSubarmor; //VGE chapter 2
-			if (newTerr == TerrainDefOf.Substructure || subarmor)
-				tile = ResourceBank.ThingDefOf.ShipHullTile;
-			else if (newTerr != null && newTerr == ResourceBank.TerrainDefOf.VGE_GravshipSubscaffold)
-				tile = ResourceBank.ThingDefOf.ScaffoldTile;
-			else
-				return true;
-
-			Faction faction = MapGenerator.mapBeingGenerated == __instance.map ? __instance.map.ParentFaction : Faction.OfPlayer;
-			foreach (Thing thing in c.GetThingList(__instance.map))
-			{
-				CompShipCachePart part = thing.TryGetComp<CompShipCachePart>();
-				if (part == null)
-					continue;
-				if (part.Props.HasOwnFloor)
-				{
-					if (!subarmor || __instance.UnderTerrainAt(c) == null)
-						return true;
-					//under the floor of a special hull, RimWorld does not allow a new foundation there
-					__instance.foundationGrid[__instance.map.cellIndices.CellToIndex(c)] = newTerr;
-					__instance.map.substructureGrid?.MarkDirty();
-					__instance.map.mapDrawer.MapMeshDirty(c, MapMeshFlagDefOf.Terrain);
-					return false;
-				}
-				faction = thing.Faction;
-			}
-			//a tile that is still planned here would be built on top of this one
-			foreach (Thing thing in c.GetThingList(__instance.map).Where(t => (t is Blueprint || t is Frame) && t.def.entityDefToBuild == tile).ToList())
-				thing.Destroy(DestroyMode.Cancel);
-			Thing hullTile = ThingMaker.MakeThing(tile);
-			hullTile.SetFactionDirect(faction);
-			GenSpawn.Spawn(hullTile, c, __instance.map);
-			return subarmor; //replaces the substructure of the new tile
-		}
-	}
-
 	//hardpoints and airlocks need the floor under them
 	[HarmonyPatch(typeof(WorkGiver_ConstructRemoveFoundation), "AnyBuildingBlockingFoundationRemoval")]
 	public static class KeepFoundationUnderShipParts
@@ -674,7 +680,11 @@ namespace SaveOurShip2
 		public static void Postfix(IntVec3 c, Map map, ref bool __result)
 		{
 			TerrainDef foundation = map.terrainGrid.FoundationAt(c);
-			if (__result || foundation == null || !foundation.Removable || foundation == ResourceBank.TerrainDefOf.VGE_GravshipSubarmor)
+			if (__result || foundation == null || !foundation.Removable)
+				return;
+			if (ShipFloor.At(map, c) && !ShipFloor.OwnedByPlayer(map, c))
+				__result = true;
+			if (__result || foundation == ResourceBank.TerrainDefOf.VGE_GravshipSubarmor)
 				return;
 			foreach (Thing thing in c.GetThingList(map))
 			{
@@ -685,7 +695,7 @@ namespace SaveOurShip2
 		}
 	}
 
-	//the floor of a hull tile only goes away with the tile, without it the floor is back at once and pays its cost again and again
+	//the floor of special plating only goes away with the plating, without it the floor is back at once and pays its cost again and again
 	[HarmonyPatch(typeof(JobDriver_RemoveFoundation), "DoEffect")]
 	public static class RemoveTileWithFoundation
 	{
@@ -713,9 +723,27 @@ namespace SaveOurShip2
 	[HarmonyPatch(typeof(CompAffectedByFacilities), "CanLinkTo")]
 	public static class FixMultiEnginesBug
 	{
+		private static Building_GravEngine relinked;
+		private static HashSet<IntVec3> relinkedCells;
+
+		//with every new link the engine forgets its cells. They are searched once for all links, on a big ship with many parts that takes a while
+		public static void Relink(Building_GravEngine engine)
+		{
+			engine.ForceSubstructureDirty();
+			relinkedCells = engine.AllConnectedSubstructureNoRegen;
+			relinked = engine;
+			try
+			{
+				engine.AffectedByFacilities.Notify_ThingChanged();
+			}
+			finally
+			{
+				relinked = null;
+			}
+		}
 		public static bool Prefix(CompAffectedByFacilities __instance, Thing facility, ref bool __result)
 		{
-			if (__instance.parent is Building_GravEngine engine && !engine.AllConnectedSubstructureNoRegen.Contains(facility.Position))
+			if (__instance.parent is Building_GravEngine engine && !(engine == relinked ? relinkedCells : engine.AllConnectedSubstructureNoRegen).Contains(facility.Position))
 			{
 				__result = false;
 				return false;
@@ -743,6 +771,30 @@ namespace SaveOurShip2
 			SpaceShipCache ship = ShipInteriorMod2.GetShipFromGrav(__instance);
 			if (ship != null)
 				ship.Name = value;
+		}
+	}
+
+	//a ship that had a name before its grav engine was built keeps it
+	[HarmonyPatch(typeof(Dialog_NamePlayerGravship), MethodType.Constructor, typeof(Building_GravEngine))]
+	public static class KeepShipName
+	{
+		[HarmonyPriority(Priority.Last)]
+		public static void Postfix(Dialog_NamePlayerGravship __instance, Building_GravEngine engine)
+		{
+			string name = ShipInteriorMod2.GetShipFromGrav(engine)?.Name;
+			if (!name.NullOrEmpty() && name != "SoS.Ship.DefaultName".Translate().ToString())
+				__instance.curName = name;
+		}
+	}
+
+	//a ship has no range, it flies as far as its fuel lasts. The way to choose a destination is in ShipDestination
+	[HarmonyPatch(typeof(CompPilotConsole), "CompGetGizmosExtra")]
+	public static class NoRangeButton
+	{
+		public static IEnumerable<Gizmo> Postfix(IEnumerable<Gizmo> __result)
+		{
+			string label = "ViewRange".Translate();
+			return __result.Where(gizmo => !(gizmo is Command command && command.defaultLabel == label));
 		}
 	}
 

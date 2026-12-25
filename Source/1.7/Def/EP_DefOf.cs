@@ -8,6 +8,8 @@ namespace SaveOurShip2
 	{
 		[MayRequireOdyssey]
 		public static ThingDef PilotConsole;
+		public static ThingDef Autodoor;
+		public static ThingDef HiddenShipHeatConduit;
 		[MayRequire("vanillaexpanded.gravship")]
 		public static ThingDef VGE_PilotCockpit;
 		[MayRequire("vanillaexpanded.gravship")]
@@ -18,8 +20,6 @@ namespace SaveOurShip2
 		public static ThingDef VGE_Astrofuel;
 		[MayRequire("vanillaexpanded.gravship")]
 		public static ThingDef VGE_HiddenAstrofuelPipe;
-		[MayRequire("vanillaexpanded.gravship")]
-		public static ThingDef VGE_AuxiliaryAstrofuelTank;
 		[MayRequire("vanillaexpanded.gravship")]
 		public static DamageDef VGE_AstrofireDamage;
 		[MayRequire("vanillaexpanded.gravship")]

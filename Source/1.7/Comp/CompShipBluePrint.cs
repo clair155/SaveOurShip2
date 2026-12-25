@@ -67,7 +67,7 @@ namespace SaveOurShip2
 			//get area
 			HashSet<IntVec3> Area = new HashSet<IntVec3>();
 			HashSet<IntVec3> Plating = new HashSet<IntVec3>();
-			foreach (ShipShape shape in shipDef.parts.Where(s => DefDatabase<ThingDef>.GetNamedSilentFail(s.shapeOrDef) != null))
+			foreach (ShipShape shape in ShipDesignParts.For(shipDef).Where(s => DefDatabase<ThingDef>.GetNamedSilentFail(s.shapeOrDef) != null))
 			{
 				ThingDef def = ThingDef.Named(shape.shapeOrDef);
 				if (!def.IsBuildingArtificial)
@@ -124,7 +124,7 @@ namespace SaveOurShip2
 				}
 			}
 			//place
-			foreach (ShipShape shape in shipDef.parts.Where(s => DefDatabase<ThingDef>.GetNamedSilentFail(s.shapeOrDef) != null))
+			foreach (ShipShape shape in ShipDesignParts.For(shipDef).Where(s => DefDatabase<ThingDef>.GetNamedSilentFail(s.shapeOrDef) != null))
 			{
 				ThingDef def = ThingDef.Named(shape.shapeOrDef);
 				if (def.defName.Equals("ShipPartTurretSmall")) //default to plasma for randoms
@@ -133,18 +133,21 @@ namespace SaveOurShip2
 					def = ThingDef.Named("ShipTurret_Plasma_Large");
 				else if (def.defName.Equals("ShipPartTurretSpinal"))
 					def = ThingDef.Named("ShipSpinalBarrelPlasma");
+				else if (def == EP_DefOf.Autodoor && !def.IsResearchFinished)
+					def = ThingDefOf.Door;
 				if (!def.IsBuildingArtificial || !def.IsResearchFinished || !def.BuildableByPlayer)
 					continue;
 				IntVec3 v = new IntVec3(pos.x + shape.x + 1, 0, pos.z + shape.z + 1);
 				var comp = def.GetCompProperties<CompProps_ShipCachePart>();
+				bool needsFloor = def.terrainAffordanceNeeded?.defName == "Substructure"; //engines stand next to the plating of the design
 				//tier 1: plating and hull not on plating
 				//tier 2: hull (all, placecheck prevents dupes/overwrites)
 				//tier 3: rest, non ship part
-				if (tier == 1 && comp != null && (comp.Plating || (comp.isHull && !Plating.Contains(v)))
+				if (tier == 1 && comp != null && (comp.Plating || ((comp.isHull || needsFloor) && !Plating.Contains(v)))
 					|| (tier == 2 && def.building.shipPart && comp != null && !comp.Plating)
 					|| (tier == 3 && !def.building.shipPart))
 				{
-					if (tier == 1 && !comp.Plating && v.GetTerrain(map) == TerrainDefOf.Space) //in space the hull needs a floor to stand on, it is placed with tier 2
+					if (tier == 1 && !comp.Plating && (needsFloor || v.GetTerrain(map) == TerrainDefOf.Space)) //in space the hull needs a floor to stand on, it is placed with tier 2
 					{
 						foreach (IntVec3 cell in GenAdj.OccupiedRect(v, shape.rot, def.size))
 						{
@@ -161,6 +164,8 @@ namespace SaveOurShip2
 								stuff = ThingDef.Named(shape.stuff);
 						}
 						GenConstruct.PlaceBlueprintForBuild(def, v, map, shape.rot, Faction.OfPlayer, stuff);
+						if (def == ThingDefOf.Door && EP_DefOf.HiddenShipHeatConduit.IsResearchFinished) //only autodoors lead heat
+							GenConstruct.PlaceBlueprintForBuild(EP_DefOf.HiddenShipHeatConduit, v, map, Rot4.North, Faction.OfPlayer, null);
 					}
 				}
 			}

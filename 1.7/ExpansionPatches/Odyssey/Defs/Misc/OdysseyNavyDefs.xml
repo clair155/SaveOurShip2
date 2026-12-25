@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+    <!-- the factions of Odyssey that live in orbit have ships too -->
+
+    <!-- hostile to everybody, they come as space pirates and search wrecks. Old, second hand and rebuilt ships -->
+    <SaveOurShip2.NavyDef ParentName="SpaceNavy">
+        <defName>Salvagers_SpaceNavy</defName>
+        <label>Salvagers</label>
+        <factionDefs>
+            <li>Salvagers</li>
+        </factionDefs>
+        <colorPrimary>Structure_RedSubtle</colorPrimary>
+        <colorSecondary>Structure_GreyDark</colorSecondary>
+        <pirates>true</pirates>
+        <crewDef>Salvager_Pirate</crewDef>
+        <marineDef>Salvager_Scrapper</marineDef>
+        <marineHeavyDef>Salvager_Elite</marineHeavyDef>
+        <spaceShipDefs>
+            <li>FighterMicro</li>
+            <li>BomberLight</li>
+            <li>LightFreighter</li>
+            <li>SimpleScow</li>
+            <li>CorvetteT1</li>
+            <li>CorvetteGunshipT1</li>
+            <li>CargoFireflyArmed</li>
+            <li>FrigateAssault</li>
+            <li>FrigateIronclad</li>
+            <li>DestroyerT1</li>
+            <li>ShipBreakerFullyArmed</li>
+            <li>CargoHaulerCombat</li>
+            <li>CruiserCrab</li>
+        </spaceShipDefs>
+    </SaveOurShip2.NavyDef>
+
+    <!-- the orbital traders are of this faction. The trade ships are the same as before, the rest are escorts, or attack when the guild is hostile -->
+    <SaveOurShip2.NavyDef ParentName="SpaceNavy">
+        <defName>TradersGuild_SpaceNavy</defName>
+        <label>Traders guild</label>
+        <factionDefs>
+            <li>TradersGuild</li>
+        </factionDefs>
+        <colorPrimary>Structure_BrownLight</colorPrimary>
+        <colorSecondary>Structure_BrownDark</colorSecondary>
+        <crewDef>TradersGuild_Citizen</crewDef>
+        <marineDef>TradersGuild_Gunner</marineDef>
+        <marineHeavyDef>TradersGuild_Heavy</marineHeavyDef>
+        <spaceShipDefs>
+            <li>CargoFirefly</li>
+            <li>TradeShipSmall</li>
+            <li>HaulerModularShort</li>
+            <li>HaulerSideLoading</li>
+            <li>HaulerModular</li>
+            <li>LightCargoRunner</li>
+            <li>HaulerModularLong</li>
+            <li>ContainerShipLarge</li>
+            <li>ISCSContainer</li>
+            <li>CargoHaulerModular</li>
+            <li>TradeShipLarge</li>
+            <li>FighterMini</li>
+            <li>FighterHeavy</li>
+            <li>CorvetteT3</li>
+            <li>CorvetteArrowhead</li>
+            <li>CorvetteGunshipT2</li>
+            <li>CorvetteArdent</li>
+            <li>FrigatePartisan</li>
+            <li>FrigateArcher</li>
+            <li>DestroyerT3</li>
+            <li>DestroyerTwinSpine</li>
+            <li>CruiserThor</li>
+            <li>BattlecruiserAurora</li>
+        </spaceShipDefs>
+    </SaveOurShip2.NavyDef>
+
+</Defs>

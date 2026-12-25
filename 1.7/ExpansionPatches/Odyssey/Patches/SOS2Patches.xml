@@ -345,6 +345,42 @@
         </value>
     </Operation>
 
+    <!-- the water of a ship belongs to Dubs Bad Hygiene, without it the systems do nothing -->
+    <Operation Class="PatchOperationFindMod">
+        <mods>
+            <li>Dubs Bad Hygiene</li>
+        </mods>
+        <nomatch Class="PatchOperationSequence">
+            <operations>
+                <li Class="PatchOperationAdd">
+                    <xpath>Defs/ThingDef[defName="Ship_LifeSupport" or defName="Ship_LifeSupport_Small"]</xpath>
+                    <value>
+                        <canGenerateDefaultDesignator>false</canGenerateDefaultDesignator>
+                    </value>
+                </li>
+                <li Class="PatchOperationRemove">
+                    <xpath>Defs/ThingDef[defName="Ship_LifeSupport" or defName="Ship_LifeSupport_Small"]/researchPrerequisites</xpath>
+                </li>
+                <li Class="PatchOperationReplace">
+                    <xpath>Defs/ResearchProjectDef[defName="ShipSpaceSuits"]/prerequisites</xpath>
+                    <value>
+                        <prerequisites>
+                            <li>ShipBasics</li>
+                        </prerequisites>
+                    </value>
+                </li>
+            </operations>
+        </nomatch>
+    </Operation>
+
+    <!-- capacitors and suits are the ones of Odyssey now, their old research is hidden as long as no mod uses it -->
+    <Operation Class="PatchOperationAddModExtension">
+        <xpath>Defs/ResearchProjectDef[defName="ShipCapacitor" or defName="ShipSpaceSuitsHeavy" or defName="ShipLifeSupport"]</xpath>
+        <value>
+            <li Class="SaveOurShip2.HiddenIfUseless"/>
+        </value>
+    </Operation>
+
     <Operation Class="PatchOperationReplace">
         <xpath>Defs/ResearchProjectDef[defName="ShipSpaceSuits"]/label</xpath>
         <value>
@@ -376,7 +412,22 @@
     <Operation Class="PatchOperationReplace">
         <xpath>Defs/ResearchProjectDef[defName="ShipBasics"]/discoveredLetterText</xpath>
         <value>
-            <discoveredLetterText>Escaping from this planet - it would be freedom at last, and maybe a return home.\n\nBut before you can even consider interstellar spaceflight, you'll need to reach orbit. The minimum requirements for a spaceworthy craft are a grav engine, a rocket engine, a pilot console and basic sensors. To survive in space, your colonists will also need oxygen pumps or vacsuits.\n\nThe amount of fuel required to launch a ship into orbit depends on its size. Larger ships may need multiple rocket engines and more consoles, but never a second grav engine.</discoveredLetterText>
+            <discoveredLetterText>Escaping from this planet - it would be freedom at last, and maybe a return home.\n\nBut before you can even consider interstellar spaceflight, you'll need to reach orbit. The minimum requirements for a spaceworthy craft are a grav engine, a thruster with a fuel tank, a pilot console and basic sensors. To survive in space, your colonists will also need oxygen pumps or vacsuits.\n\nThe amount of fuel required to launch a ship into orbit depends on its size. Larger ships may need more thrusters and consoles, but never a second grav engine.</discoveredLetterText>
+        </value>
+    </Operation>
+
+    <!-- the chemical engines are gone from the menu, the thrusters of gravships took their place -->
+    <Operation Class="PatchOperationReplace">
+        <xpath>Defs/ResearchProjectDef[defName="ShipEngine"]/description</xpath>
+        <value>
+            <description>Construct RCS thrusters that turn a ship in space, and learn to master the heat of large engines. Groundwork for nuclear engines and for shuttles.</description>
+        </value>
+    </Operation>
+
+    <Operation Class="PatchOperationReplace">
+        <xpath>Defs/ResearchProjectDef[defName="ShipEngine"]/discoveredLetterText</xpath>
+        <value>
+            <discoveredLetterText>The thrusters of gravships take your ship into orbit, their research is in the gravtech projects.\n\nLarge ships also need RCS thrusters to turn in space. You can build them from now on. They and the stronger engines that you can research later are grouped together on the same button in the Architect menu, Ship tab.</discoveredLetterText>
         </value>
     </Operation>
 
@@ -1138,22 +1189,22 @@
             </li>
 
             <li Class="PatchOperationReplace">
-                <xpath>Defs/ThingDef[defName="PassengerShuttle" or defName="VGE_FlightComputer" or defName="VGE_GravshipBlackBox" or defName="VGE_GravtechConsole" or defName="VGE_EngineeringConsole" or @Name="VGE_GravshipArtilleryBase" or defName="VGE_TargetingTerminal" or defName="VGE_PointDefenseTurret" or defName="VGE_AmmoBox_GaussShell" or defName="VGE_OperatorSubpersonaCore" or @Name="ThrusterBase"]/designationCategory</xpath>
+                <xpath>Defs/ThingDef[defName="VGE_FlightComputer" or defName="VGE_GravshipBlackBox" or defName="VGE_GravtechConsole" or defName="VGE_EngineeringConsole" or @Name="VGE_GravshipArtilleryBase" or defName="VGE_TargetingTerminal" or defName="VGE_PointDefenseTurret" or defName="VGE_AmmoBox_GaussShell" or defName="VGE_OperatorSubpersonaCore"]/designationCategory</xpath>
                 <value>
                     <designationCategory Inherit="False"/>
                 </value>
             </li>
 
-            <!-- ships are built from substructure and gravship hull. The old parts are not in the menu, but still have blueprints for "restore hull", "rebuild" and the ship blueprint items -->
+            <!-- ships are built from substructure, gravship hull and thrusters. The old parts are not in the menu, but still have blueprints for "restore hull", "rebuild" and the ship blueprint items -->
             <li Class="PatchOperationAdd">
-                <xpath>Defs/ThingDef[defName="ShipAirlockBeam" or defName="ShipPilotSeatMini" or defName="ShipHullTile" or defName="ShipHullTileArchotech" or defName="ShipCapacitorSmall" or defName="ShipCapacitor" or defName="ShipInside_PassiveVent" or defName="ShipInside_PassiveVentArchotech" or defName="Ship_Beam_Unpowered" or defName="Ship_BeamArchotech_Unpowered" or defName="Ship_Beam" or defName="Ship_BeamArchotech" or @Name="ShipCorner" or @Name="ShipCornerArchotech" or defName="ShipInside_SolarGenerator" or defName="ShipInside_SolarGeneratorArchotech" or defName="ShipAirlock" or defName="ShipAirlockArchotech"]</xpath>
+                <xpath>Defs/ThingDef[defName="ShipAirlockBeam" or defName="ShipPilotSeatMini" or defName="ShipHullTile" or defName="ShipHullTileArchotech" or defName="ShipCapacitorSmall" or defName="ShipCapacitor" or defName="ShipInside_PassiveVent" or defName="ShipInside_PassiveVentArchotech" or defName="Ship_Beam_Unpowered" or defName="Ship_BeamArchotech_Unpowered" or defName="Ship_Beam" or defName="Ship_BeamArchotech" or @Name="ShipCorner" or @Name="ShipCornerArchotech" or defName="ShipInside_SolarGenerator" or defName="ShipInside_SolarGeneratorArchotech" or defName="ShipAirlock" or defName="ShipAirlockArchotech" or defName="Ship_Engine_Small" or defName="Ship_Engine"]</xpath>
                 <value>
                     <canGenerateDefaultDesignator>false</canGenerateDefaultDesignator>
                 </value>
             </li>
 
             <li Class="PatchOperationReplace">
-                <xpath>Defs/ThingDef[defName="PassengerShuttle" or defName="VGE_FlightComputer" or defName="VGE_GravshipBlackBox" or defName="VGE_GravtechConsole" or defName="ShipAirlockBeam" or defName="ShipPilotSeatMini" or defName="ShipHullTile" or defName="ShipHullTileMech" or defName="ShipHullTileArchotech" or defName="ShipCapacitorSmall" or defName="ShipCapacitor" or defName="ShipInside_PassiveVent" or defName="ShipInside_PassiveVentMechanoid" or defName="ShipInside_PassiveVentArchotech" or defName="Ship_Beam_Unpowered" or defName="Ship_BeamMech_Unpowered" or defName="Ship_BeamArchotech_Unpowered" or defName="Ship_Beam" or defName="Ship_BeamMech" or defName="Ship_BeamArchotech" or @Name="ShipCorner" or @Name="ShipCornerMech" or @Name="ShipCornerArchotech" or defName="ShipInside_SolarGenerator" or defName="ShipInside_SolarGeneratorMech" or defName="ShipInside_SolarGeneratorArchotech" or defName="VGE_GravtechConsole" or defName="VGE_EngineeringConsole" or @Name="VGE_GravshipArtilleryBase" or defName="VGE_TargetingTerminal" or defName="VGE_PointDefenseTurret" or defName="VGE_AmmoBox_GaussShell" or defName="VGE_OperatorSubpersonaCore" or @Name="ThrusterBase" or defName="ShipAirlock" or defName="ShipAirlockArchotech"]/researchPrerequisites</xpath>
+                <xpath>Defs/ThingDef[defName="VGE_FlightComputer" or defName="VGE_GravshipBlackBox" or defName="VGE_GravtechConsole" or defName="ShipAirlockBeam" or defName="ShipPilotSeatMini" or defName="ShipHullTile" or defName="ShipHullTileMech" or defName="ShipHullTileArchotech" or defName="ShipCapacitorSmall" or defName="ShipCapacitor" or defName="ShipInside_PassiveVent" or defName="ShipInside_PassiveVentMechanoid" or defName="ShipInside_PassiveVentArchotech" or defName="Ship_Beam_Unpowered" or defName="Ship_BeamMech_Unpowered" or defName="Ship_BeamArchotech_Unpowered" or defName="Ship_Beam" or defName="Ship_BeamMech" or defName="Ship_BeamArchotech" or @Name="ShipCorner" or @Name="ShipCornerMech" or @Name="ShipCornerArchotech" or defName="ShipInside_SolarGenerator" or defName="ShipInside_SolarGeneratorMech" or defName="ShipInside_SolarGeneratorArchotech" or defName="VGE_GravtechConsole" or defName="VGE_EngineeringConsole" or @Name="VGE_GravshipArtilleryBase" or defName="VGE_TargetingTerminal" or defName="VGE_PointDefenseTurret" or defName="VGE_AmmoBox_GaussShell" or defName="VGE_OperatorSubpersonaCore" or defName="ShipAirlock" or defName="ShipAirlockArchotech"]/researchPrerequisites</xpath>
                 <value>
                     <researchPrerequisites Inherit="False"/>
                 </value>
@@ -1168,7 +1219,7 @@
             </li>
 
             <li Class="PatchOperationRemove">
-                <xpath>Defs/ThingDef[defName="SmallThruster" or defName="LargeThruster" or defName="VGE_GiantThruster" or defName="VGE_EngineeringConsole" or defName="VGE_GravtechConsole"]/researchPrerequisites</xpath>
+                <xpath>Defs/ThingDef[defName="VGE_EngineeringConsole" or defName="VGE_GravtechConsole"]/researchPrerequisites</xpath>
             </li>
 
             <!-- <li Class="PatchOperationRemove">
@@ -1176,7 +1227,7 @@
             </li> -->
             
             <li Class="PatchOperationRemove">
-                <xpath>Defs/ThingDef[defName="VGE_Astropurifier" or defName="VGE_GiantAstrofuelTank" or defName="VGE_GiantThruster" or defName="VGE_SmallOxygenTank" or defName="VGE_LargeOxygenTank" or defName="VGE_LifeSupportSystem" or defName="VGE_OxygenReclaimer" or defName="VGE_GravjumperEngine" or defName="VGE_GravhulkEngine" or defName="VGE_GravFieldAmplifier" or defName="VGE_PilotCockpit" or defName="VGE_PilotBridge" or defName="VGE_CopilotConsole" or defName="VGE_SmallHeatsink" or defName="VGE_LargeHeatsink" or defName="VGE_GravheatAbsorber" or defName="VGE_EngineeringConsole" or defName="VGE_GravcorePowerCoil" or defName="VGE_GravshipCapacitor" or defName="VGE_GravtechConsole" or defName="VGE_FlightComputer" or defName="VGE_MaintenanceHub" or defName="VGE_CapacitorHarmonizer" or defName="GravFieldExtender" or defName="PilotConsole" or defName="FuelOptimizer" or defName="ChemfuelTank" or defName="LargeChemfuelTank" or defName="GravcorePowerCell" or defName="GravEngine" or defName="SmallThruster" or defName="LargeThruster"]/comps/li[@Class="VanillaGravshipExpanded.CompProperties_GravMaintainable"]</xpath>
+                <xpath>Defs/ThingDef[defName="VGE_Astropurifier" or defName="VGE_GiantAstrofuelTank" or defName="VGE_GiantThruster" or defName="VGE_SmallOxygenTank" or defName="VGE_LargeOxygenTank" or defName="VGE_LifeSupportSystem" or defName="VGE_OxygenReclaimer" or defName="VGE_GravjumperEngine" or defName="VGE_GravhulkEngine" or defName="VGE_GravFieldAmplifier" or defName="VGE_PilotCockpit" or defName="VGE_PilotBridge" or defName="VGE_CopilotConsole" or defName="VGE_SmallHeatsink" or defName="VGE_LargeHeatsink" or defName="VGE_GravheatAbsorber" or defName="VGE_EngineeringConsole" or defName="VGE_GravcorePowerCoil" or defName="VGE_GravshipCapacitor" or defName="VGE_GravtechConsole" or defName="VGE_FlightComputer" or defName="VGE_MaintenanceHub" or defName="VGE_CapacitorHarmonizer" or defName="GravFieldExtender" or defName="PilotConsole" or defName="FuelOptimizer" or defName="ChemfuelTank" or defName="LargeChemfuelTank" or defName="GravcorePowerCell" or defName="GravEngine" or defName="SmallThruster" or defName="LargeThruster" or defName="VGE_SmallElectricThruster" or defName="VGE_LargeElectricThruster" or defName="VGE_GiantElectricThruster"]/comps/li[@Class="VanillaGravshipExpanded.CompProperties_GravMaintainable"]</xpath>
             </li>
 
             <!-- Moving category and tab -->
@@ -1517,14 +1568,6 @@
                 <xpath>Defs/ThingDef[defName="VGE_GravFieldAmplifier"]/comps/li[@Class="CompProperties_GravshipFacility"]/statOffsets/SubstructureSupport</xpath>
                 <value>
                 <SubstructureSupport>400</SubstructureSupport>
-                </value>
-            </li>
-
-            <!-- the start ships need room for a small engine, see GravshipStartParts -->
-            <li Class="PatchOperationReplace">
-                <xpath>Defs/ThingDef[defName="VGE_GravjumperEngine"]/statBases/SubstructureSupport</xpath>
-                <value>
-                <SubstructureSupport>115</SubstructureSupport>
                 </value>
             </li>
 

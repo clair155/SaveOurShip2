@@ -56,7 +56,7 @@ namespace SaveOurShip2
             {
 				if (thing.def == ResourceBank.ThingDefOf.ShipAirlockWrecked)
                 {
-					ReplaceWithBlueprint(thing, ResourceBank.ThingDefOf.ShipAirlock);
+					ShipDesignParts.Restore(Map, c, EP_DefOf.Autodoor);
 					replaced = true;
 					break;
                 }
@@ -67,7 +67,7 @@ namespace SaveOurShip2
 				{
 					if (thing.def == ResourceBank.ThingDefOf.Ship_Beam_Wrecked || thing.def == ResourceBank.ThingDefOf.HullFoamWall)
 					{
-						ReplaceWithBlueprint(thing, ResourceBank.ThingDefOf.Ship_Beam);
+						ShipDesignParts.Restore(Map, c, ThingDefOf.GravshipHull);
 						replaced = true;
 						break;
 					}

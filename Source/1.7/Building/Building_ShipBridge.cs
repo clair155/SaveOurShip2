@@ -18,6 +18,7 @@ namespace SaveOurShip2
 		public string LoadedDefName; // For special/quest ship identification
 		public bool RitualArrive = false; //the launch ritual at this console ends with a landing or docking, else with a launch
 		public bool RitualHover = false; //the launched ship stops below the orbit
+		public PlanetTile RitualTile = PlanetTile.Invalid; //the launched ship flies there and not to orbit
 		private int shipIndex = -1; //shipindex in mapcomp cache
 		public int ShipIndex
 		{
@@ -246,7 +247,20 @@ namespace SaveOurShip2
 			string moveFailReason = cantMove ? Ship.MoveFailReason(ShipInteriorMod2.pctFuelLocal, false) : null;
 			if (Faction == Faction.OfPlayer || Prefs.DevMode) //allow info on player ships or in dev mode on all
 			{
-				//no rename here, the ship has the name of its grav engine
+				if (Ship.GravEngine == null) //else the ship has the name of its grav engine
+				{
+					yield return new Command_Action
+					{
+						groupable = false,
+						action = delegate
+						{
+							Find.WindowStack.Add(new Dialog_NameShip(Ship));
+						},
+						icon = ContentFinder<Texture2D>.Get("UI/Commands/RenameZone"),
+						defaultLabel = "SoS.Rename".Translate(),
+						defaultDesc = "SoS.RenameDesc".Translate()
+					};
+				}
 				Command_Action showReport = new Command_Action
 				{
 					groupable = false,
@@ -322,7 +336,7 @@ namespace SaveOurShip2
 							groupable = false,
 							action = delegate { ShipInteriorMod2.BeginLaunchRitual(this, true); },
 							defaultLabel = "SoS.LandingRitual".Translate(),
-							defaultDesc = "SoS.LandingRitualDesc".Translate(Ship.Name, mapComp.MoveToMap?.Parent.LabelCap ?? ""),
+							defaultDesc = "SoS.LandingRitualDesc".Translate(Ship.Name, ShipDestination.LandingLabel(mapComp)),
 							icon = ContentFinder<Texture2D>.Get("UI/Land_Ship"),
 							disabled = mapComp.LandingRitualRunning
 						};
@@ -428,7 +442,7 @@ namespace SaveOurShip2
 				List<int> shipStuck = new List<int>();
 				if (mapComp.ShipsOnMap.Count > 1)
 				{
-					shipStuck = mapComp.ShipsOnMap.Keys.Where(s => mapComp.ShipsOnMap[s].IsStuckAndNotAssisted() && mapComp.ShipsOnMap[s].BuildingCount > 4).ToList();
+					shipStuck = mapComp.ShipsOnMap.Keys.Where(s => mapComp.ShipsOnMap[s].IsStuckAndNotAssisted() && !mapComp.ShipsOnMap[s].IsDebris).ToList();
 					if (shipStuck.Any())
 						wrecksOnMap = true;
 				}
@@ -836,21 +850,7 @@ namespace SaveOurShip2
 							if ((!m.IsSOS2Space() && !m.IsTempIncidentMap) || (ckActive && m != Map))
 								landableMaps.Add(m);
 						}
-						if (landableMaps.Empty())
-						{
-							string targetPlaceholder = TranslatorFormattedStringExtensions.Translate("SoS.LandSomewhere");
-							Command_Action landShipDisabled = new Command_Action
-							{
-								groupable = false,
-								action = delegate { },
-								defaultLabel = TranslatorFormattedStringExtensions.Translate("SoS.Land", targetPlaceholder),
-								defaultDesc = TranslatorFormattedStringExtensions.Translate("SoS.LandDesc", targetPlaceholder),
-								icon = ContentFinder<Texture2D>.Get("UI/Planet_Landing_Icon")
-							};
-                            landShipDisabled.Disable();
-                            landShipDisabled.disabledReason = TranslatorFormattedStringExtensions.Translate("SoS.LandNoTargetTile");
-							yield return landShipDisabled;
-                        }
+						yield return ShipDestination.LandCommand(this);
 						foreach (Map m in landableMaps)
 						{
 							Command_Action landShip = new Command_Action
@@ -881,9 +881,14 @@ namespace SaveOurShip2
 								{
 									foreach (var bp in Ship.BuildingsDestroyed)
 									{
+										if (ShipFloor.IsTile(bp.Item1))
+										{
+											ShipFloor.PlaceBlueprint(Map, bp.Item2);
+											continue;
+										}
 										if (bp.Item2.GetThingList(Map).Any(t => t.Position == bp.Item2 && GenConstruct.BuiltDefOf(t.def) == bp.Item1)) //built or planned again already
 											continue;
-										GenConstruct.PlaceBlueprintForBuild(bp.Item1, bp.Item2, Map, bp.Item3, Faction, null);
+										GenConstruct.PlaceBlueprintForBuild(bp.Item1, bp.Item2, Map, bp.Item3, Faction, ShipDesignParts.MaterialFor(Map, bp.Item2, bp.Item1));
 									}
 									Ship.BuildingsDestroyed.Clear();
 								},
@@ -1166,6 +1171,7 @@ namespace SaveOurShip2
 				}
 				yield return launch;
 				yield return hoverShip;
+				yield return ShipDestination.TravelCommand(this);
 
 				if (Prefs.DevMode && ShipInteriorMod2.FindPlayerShipMap() == null)
 				{
@@ -1207,9 +1213,9 @@ namespace SaveOurShip2
 					Find.Selector.ClearSelection();
 					foreach (Building building in Ship.Buildings)
 					{
-						if (building is Building_ShipAirlock airlock && airlock.Outerdoor())
+						if (ShipInteriorMod2.IsOuterDoor(building))
 						{
-							Find.Selector.Select(airlock, false);
+							Find.Selector.Select(building, false);
 						}
 					}
 				},
@@ -1248,7 +1254,7 @@ namespace SaveOurShip2
 					if (stop)
 						wo.StopMoving();
 					else
-						wo.StartMoving(direction);
+						ShipInteriorMod2.OutsideWarning(delegate { wo.StartMoving(direction); }, wo.Map);
 				},
 				defaultLabel = TranslatorFormattedStringExtensions.Translate(label),
 				defaultDesc = TranslatorFormattedStringExtensions.Translate(label + "Desc"),
@@ -1298,6 +1304,7 @@ namespace SaveOurShip2
 			Scribe_Values.Look<string>(ref LoadedDefName, "LoadedDefName");
 			Scribe_Values.Look<bool>(ref RitualArrive, "RitualArrive", false);
 			Scribe_Values.Look<bool>(ref RitualHover, "RitualHover", false);
+			Scribe_Values.Look<PlanetTile>(ref RitualTile, "RitualTile", PlanetTile.Invalid);
 		}
 		public override string GetInspectString()
 		{

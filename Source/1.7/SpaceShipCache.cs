@@ -13,7 +13,7 @@ using PipeSystem;
 
 namespace SaveOurShip2
 {
-	public class SpaceShipCache
+	public partial class SpaceShipCache
 	{
 		//td no function on ship parts if no bridge (tur,eng,sen)
 		//functionality:
@@ -78,17 +78,15 @@ namespace SaveOurShip2
 			}
 			get
 			{
-				return name;
+				Building_GravEngine engine = GravEngine;
+				return engine != null && !engine.nameHidden ? engine.RenamableLabel : name; //the name of the gravship
 			}
 		}
 		public Faction Faction => GetFaction();
 		Faction GetFaction()
 		{
-			if (Parts.NullOrEmpty())
-			{
-				Log.Warning("SOS2: getting faction from ship with no ship parts.");
-				return null;
-			}
+			if (Parts.NullOrEmpty()) //nothing but floor
+				return Map?.ParentFaction ?? Faction.OfPlayer;
 			if (Parts.Any(b => !b.TryGetComp<CompShipCachePart>().Props.Plating))
 				return Parts.First(b => !b.TryGetComp<CompShipCachePart>().Props.Plating).Faction;
 			else
@@ -176,7 +174,8 @@ namespace SaveOurShip2
 				return !GravEngines.NullOrEmpty() ? MassActual * gravEnineMassMultiplier : MassActual;
 			}
 		}
-		public float MaxTakeoff = 0;
+		//what the engines and their tanks can hold
+		public float MaxTakeoff => Engines.Sum(e => e.TankCapacity) + TanksOf(Engines).Sum(t => t.StorageCapacity);
 		public float ThrustRaw = 0;
 		// Thrust to weight of the engines that are burning now
 		public float CurrentThrustRatio => ThrustToWeight(Engines.Where(e => e.active && e.CanFire()).Sum(e => e.PreciseThrust));
@@ -196,7 +195,8 @@ namespace SaveOurShip2
 				return Engines.Sum(e => e.PodFueled ? e.Props.fuelUse * 2 : e.Props.fuelUse) / maxThrustRatio;
 			}
 		}
-		public int Rot => Engines.First().parent.Rotation.AsInt;
+		//the way most of the thrust goes, thrusters of a gravship can face different ways
+		public int Rot => Engines.GroupBy(e => e.parent.Rotation.AsInt).MaxBy(g => g.Sum(e => e.PreciseThrust)).Key;
 		public bool IsWreck => Core == null; //not a real ship
 		public bool IsStuck => IsWreck || Bridges.All(b => b.TacCon) || Engines.NullOrEmpty(); //ship but cant move on its own
 																							   // A cache for persistent UI to avoid intorducing extra data structures
@@ -355,8 +355,8 @@ namespace SaveOurShip2
 			}
 			ForceRePower = 0;
 		}
-		//fly to the target map, the landing place is picked on arrival
-		public void TryApproachingToMap(float fuelPercentNeeded, Map targetMap)
+		//fly to the target map or to a tile without a map, the landing place is picked on arrival
+		public void TryApproachingToMap(float fuelPercentNeeded, Map targetMap, PlanetTile? targetTile = null)
 		{
 			string failReason = MoveFailReason(fuelPercentNeeded, true);
 			if (!failReason.NullOrEmpty())
@@ -371,9 +371,8 @@ namespace SaveOurShip2
 			Vector3 originDrawPos = originMap.Parent.DrawPos;
 			PlanetTile originTile = originMap.Tile;
 			bool originIsSpace = originMap.IsSOS2Space();
-			ShipInteriorMod2.ForbidOuterAirlocks(this);
 			//anything else on the map stays behind, so the ship needs its own transit map
-			if (!originIsSpace || mapComp.ShipsOnMap.Count > 1 || originMap.mapPawns.AllPawnsSpawned.Any(p => !mapComp.MapShipCells.ContainsKey(p.Position)))
+			if (NeedsTransitMap)
 			{
 				WorldObjectOrbitingShip transit = (WorldObjectOrbitingShip)WorldObjectMaker.MakeWorldObject(ResourceBank.WorldObjectDefOf.WreckSpace);
 				transit.SetFaction(Faction.OfPlayer);
@@ -381,15 +380,18 @@ namespace SaveOurShip2
 				Find.WorldObjects.Add(transit);
 				Map transitMap = MapGenerator.GenerateMap(originMap.Size, transit, transit.MapGeneratorDef);
 				transit.drawPos = originDrawPos;
+				transit.outputLevel = ShipDestination.OutputLevel(originMap);
 				transitMap.fogGrid.ClearAllFog();
 				transitComp = transitMap.GetComponent<ShipMapComp>();
 				ShipInteriorMod2.PlaceShip(this, transitMap, CenterShipOnMap(transitMap));
 			}
+			foreach (SpaceShipCache ship in transitComp.ShipsOnMap.Values) //without the parts that stayed behind
+				ShipInteriorMod2.CloseHull(ship.Buildings);
 			WorldObjectOrbitingShip transitParent = (WorldObjectOrbitingShip)transitComp.map.Parent;
 			transitComp.MoveToMap = targetMap;
-			transitComp.MoveToTile = targetMap.Tile;
+			transitComp.MoveToTile = targetTile ?? targetMap.Tile;
 			transitParent.originDrawPos = originDrawPos;
-			transitParent.targetDrawPos = targetMap.Parent.DrawPos;
+			transitParent.targetDrawPos = targetMap?.Parent.DrawPos ?? ShipDestination.PosOf(transitComp.MoveToTile);
 			transitComp.Heading = originIsSpace ? -1 : 1;
 			transitComp.Takeoff = !originIsSpace;
 			transitComp.BurnTimer = Find.TickManager.TicksGame;
@@ -403,7 +405,7 @@ namespace SaveOurShip2
 		}
 		public bool HasPilotRCSAndFuel(float fuelPercentNeeded, bool atmospheric)
 		{
-			if (!HasMannedBridge() || !HasRCS() || FuelNeeded(atmospheric) < MassActual * fuelPercentNeeded)
+			if (!HasMannedBridge() || !HasRCS() || FuelNeeded(atmospheric) < MassActual * fuelPercentNeeded || VGECompat.InAnomaly(Map))
 				return false;
 			return true;
 		}
@@ -422,6 +424,10 @@ namespace SaveOurShip2
 			if (FuelNeeded(atmospheric) < fuelNeeded)
 			{
 				return TranslatorFormattedStringExtensions.Translate("SoS.MoveFailFuel", fuelNeeded);
+			}
+			if (VGECompat.InAnomaly(Map))
+			{
+				return "VGE_CannotLaunchGravAnomaly".Translate().CapitalizeFirst();
 			}
 			return "";
 		}
@@ -451,7 +457,7 @@ namespace SaveOurShip2
 		}
 		public float FuelNeeded(bool atmospheric)
 		{
-			return FuelStored(Engines.Where(e => !e.Props.energy && (!atmospheric || e.Props.takeOff) && CanUse(e)), new List<PipeNet>());
+			return FuelStored(Engines.Where(e => !e.Props.energy && (!atmospheric || e.Props.takeOff) && CanUse(e)));
 		}
 		//thrusters know if they are blocked or broken down. They never work without a grav engine, but captured ships have none and can be brought home
 		private bool CanUse(CompEngineTrail engine)
@@ -461,42 +467,32 @@ namespace SaveOurShip2
 				return false;
 			return GravEngines.Count > 0 ? thruster.CanBeActive : !thruster.Blocked && engine.CanFire();
 		}
-		//fuel in the engines and in all pipe nets that refill them, each net is counted once and added to the list
-		public static float FuelStored(IEnumerable<CompEngineTrail> engines, List<PipeNet> pipeNets)
+		//the tanks that refill these engines. The pipes can also lead to tanks on the ground or on a docked ship, these do not fly with the engines
+		private static List<CompResourceStorage> TanksOf(IEnumerable<CompEngineTrail> engines)
 		{
-			float fuel = 0f;
-			foreach (CompEngineTrail engine in engines)
-			{
-				if (engine.refuelComp == null)
-					continue;
-				fuel += engine.refuelComp.Fuel;
-				if (engine.PodFueled)
-					fuel += engine.refuelComp.Fuel;
-				PipeNet pipeNet = engine.parent.TryGetComp<CompRefillWithPipes>()?.PipeNet;
-				if (pipeNet != null && !pipeNets.Contains(pipeNet))
-				{
-					pipeNets.Add(pipeNet);
-					fuel += pipeNet.CurrentStored();
-				}
-			}
-			return fuel;
+			return engines.Where(e => e.FuelNet != null).Select(e => (e.ship, net: e.FuelNet)).Distinct()
+				.SelectMany(p => p.net.storages.Where(t => p.ship.Area.Contains(t.parent.Position))).ToList();
 		}
-		//take fuel from the engines and the pipe nets that refill them, from each in proportion to what it has
+		//fuel in the engines and in their tanks
+		public static float FuelStored(IEnumerable<CompEngineTrail> engines)
+		{
+			return engines.Sum(e => e.TankFuel) + TanksOf(engines).Sum(t => t.AmountStored);
+		}
+		//take fuel from the engines and their tanks, from each in proportion to what it has
 		public static void ConsumeFuel(IEnumerable<CompEngineTrail> engines, float amount)
 		{
-			List<CompEngineTrail> usedEngines = engines.Where(e => e.refuelComp != null).ToList();
-			List<PipeNet> pipeNets = new List<PipeNet>();
-			float fuel = FuelStored(usedEngines, pipeNets);
+			List<CompEngineTrail> usedEngines = engines.ToList();
+			float fuel = FuelStored(usedEngines);
 			if (fuel <= 0f || amount <= 0f)
 				return;
 			float part = Mathf.Min(1f, amount / fuel);
 			foreach (CompEngineTrail engine in usedEngines)
 			{
-				engine.refuelComp.ConsumeFuel(part * engine.refuelComp.Fuel);
+				engine.UseTank(part);
 			}
-			foreach (PipeNet pipeNet in pipeNets)
+			foreach (CompResourceStorage tank in TanksOf(usedEngines))
 			{
-				pipeNet.DrawAmongStorage(part * pipeNet.CurrentStored());
+				tank.DrawResource(part * tank.AmountStored);
 			}
 		}
 		public void CreateShipSketch(Map targetMap, byte rotb = 0, float fuelPaidByTarget = 0)
@@ -526,7 +522,7 @@ namespace SaveOurShip2
 				else
 					areaAdj.Add(pos - lowestCorner);
 			}
-			foreach (Building b in Parts.OfType<Building_ShipAirlock>().Where(a => a.Outerdoor()))
+			foreach (Building b in Buildings.OfType<Building_ShipAirlock>().Where(a => a.Outerdoor()))
 			{
 				IntVec3 pos = b.Position;
 				if (rotb == 1)
@@ -570,7 +566,10 @@ namespace SaveOurShip2
 			}
 			MinifiedThingShipMove fakeMover = (MinifiedThingShipMove)new ShipMoveBlueprint(sketch, sketchConflict, sketchExtender).TryMakeMinified();
 			if (IsWreck)
-				fakeMover.shipRoot = Buildings.First();
+			{
+				fakeMover.shipRoot = Buildings.FirstOrDefault();
+				fakeMover.wreck = this;
+			}
 			else
 				fakeMover.shipRoot = Core;
 			fakeMover.shipRotNum = rotb;
@@ -721,7 +720,7 @@ namespace SaveOurShip2
 			foreach (var b in BuildingsDestroyed.Where(d => d.Item1.building.shipPart && d.Item1.Size.x == 1 && d.Item1.Size.z == 1))
 			{
 				var props = b.Item1.GetCompProperties<CompProps_ShipCachePart>();
-				if ((props.Plating && b.Item2.GetThingList(Map).Any(t => t.TryGetComp<CompShipCachePart>()?.Props.Plating ?? false))
+				if ((props.Plating && ShipFloor.At(Map, b.Item2)) || (props.Plating && b.Item2.GetThingList(Map).Any(t => t.TryGetComp<CompShipCachePart>()?.Props.Plating ?? false))
 					|| (props.Hull && b.Item2.GetThingList(Map).Any(t => t.TryGetComp<CompShipCachePart>()?.Props.Hull ?? false)))
 				{
 					continue;
@@ -848,11 +847,15 @@ namespace SaveOurShip2
 				Log.Error(map + " SOS2 ship recache: tried merging to null or destroyed origin");
 				return;
 			}
-			Map = origin.Map;
+			RebuildCache(origin.Map, origin.OccupiedRect(), origin as Building_ShipBridge, mergeToIndex, exclude);
+		}
+		public void RebuildCache(Map onMap, IEnumerable<IntVec3> origin, Building_ShipBridge core, int mergeToIndex, HashSet<IntVec3> exclude = null) //can be nothing but floor
+		{
+			Map = onMap;
 			Index = mergeToIndex;
 			rebuildingCache = true;
 			int path = -1;
-			if (origin is Building_ShipBridge core)
+			if (core != null)
 			{
 				Core = core;
 				name = core.ShipName;
@@ -864,7 +867,7 @@ namespace SaveOurShip2
 			HashSet<IntVec3> cellsDone = new HashSet<IntVec3>();
 			if (exclude != null)
 				cellsDone.AddRange(exclude);
-			cellsTodo.AddRange(origin.OccupiedRect());
+			cellsTodo.AddRange(origin);
 
 			//find cells cardinal to all prev.pos, exclude prev.pos, if found part, set corePath to i, shipIndex to core.shipIndex, set corePath
 			while (cellsTodo.Count > 0)
@@ -881,6 +884,7 @@ namespace SaveOurShip2
 							AddToCache(b);
 						}
 					}
+					AddFloor(vec);
 					cellsTodo.Remove(vec);
 					cellsDone.Add(vec);
 				}
@@ -964,6 +968,8 @@ namespace SaveOurShip2
 		}
 		public void AddToCache(Building b)
 		{
+			if (ShipFloor.IsTile(b.def)) //only for a moment, see ShipFloor.TempRoot
+				return;
 			if (Buildings.Add(b))
 			{
 				BuildingCount++;
@@ -991,16 +997,8 @@ namespace SaveOurShip2
 						if (b.TryGetComp<CompEngineTrail>(out var engineTrail))
 						{
 							engineTrail.ship = this;
-							var refuelable = b.TryGetComp<CompRefuelable>();
 							ThrustRaw += engineTrail.PreciseThrust;
-							if (refuelable != null)
-							{
-								MaxTakeoff += refuelable.Props.fuelCapacity;
-								if (refuelable.Props.fuelFilter.AllowedThingDefs.Contains(ResourceBank.ThingDefOf.ShuttleFuelPods))
-									MaxTakeoff += refuelable.Props.fuelCapacity;
-							}
-							MaxTakeoff += b.TryGetComp<CompResourceStorage>()?.Props.storageCapacity ?? 0f;
-							EngineMass += b.def.Size.Area * 60;
+							EngineMass += engineTrail.Mass;
 							Engines.Add(engineTrail);
 						}
 						if (b.TryGetComp<CompRCSThruster>() != null)
@@ -1124,19 +1122,11 @@ namespace SaveOurShip2
 							RelinkFacilities();
 							return;
 						}
-						if (b.TryGetComp<CompEngineTrail>() != null)
+						if (b.TryGetComp<CompEngineTrail>(out var engineTrail))
 						{
-							var refuelable = b.TryGetComp<CompRefuelable>();
-							ThrustRaw -= b.TryGetComp<CompEngineTrail>().PreciseThrust;
-							if (refuelable != null)
-							{
-								MaxTakeoff -= refuelable.Props.fuelCapacity;
-								if (refuelable.Props.fuelFilter.AllowedThingDefs.Contains(ResourceBank.ThingDefOf.ShuttleFuelPods))
-									MaxTakeoff -= refuelable.Props.fuelCapacity;
-							}
-							MaxTakeoff -= b.TryGetComp<CompResourceStorage>()?.Props.storageCapacity ?? 0f;
-							EngineMass -= b.def.Size.Area * 60;
-							Engines.Remove(b.TryGetComp<CompEngineTrail>());
+							ThrustRaw -= engineTrail.PreciseThrust;
+							EngineMass -= engineTrail.Mass;
+							Engines.Remove(engineTrail);
 						}
 						if (b.TryGetComp<CompRCSThruster>() != null)
 							RCSs.Remove(b.GetComp<CompRCSThruster>());
@@ -1206,7 +1196,10 @@ namespace SaveOurShip2
 				Mass -= GetWeight(b);
 				if (b is Building_GravEngine gravEngine)
 				{
+					Name = Name; //stays without the engine
 					GravEngines.Remove(gravEngine);
+					if (gravEngine.Map == Map) //not when the ship left without it
+						gravEngine.AffectedByFacilities.UnlinkAll(); //parts keep the first engine they find, they are free for another one now
 					RelinkFacilities();
 				}
 				if (b.def == ResourceBank.ThingDefOf.FuelOptimizer)
@@ -1279,7 +1272,8 @@ namespace SaveOurShip2
 				List<IntVec3> current = cellsTodo.ToList();
 				foreach (IntVec3 vec in current) //do all of the current corePath
 				{
-					mapComp.MapShipCells[vec] = new Tuple<int, int>(mergeToIndex, path);
+					if (Area.Contains(vec)) //the floor under the core can be shot away
+						mapComp.MapShipCells[vec] = new Tuple<int, int>(mergeToIndex, path);
 					cellsTodo.Remove(vec);
 					cellsDone.Add(vec);
 				}
@@ -1460,6 +1454,8 @@ namespace SaveOurShip2
 			if (mapComp.ShipMapState == ShipMapState.inCombat)
 				mode = DestroyMode.KillFinalize;
 
+			bool rebuilding = rebuildingCache;
+			rebuildingCache = true;
 			foreach (IntVec3 vec in detachArea) //clear area, remove buildings, try to find bridge on detached
 			{
 				foreach (Thing t in vec.GetThingList(Map))
@@ -1471,9 +1467,13 @@ namespace SaveOurShip2
 						RemoveFromCache(b, mode);
 					}
 				}
+				RemoveFloor(vec, mode == DestroyMode.KillFinalize);
 				Area.Remove(vec);
 				mapComp.MapShipCells[vec] = new Tuple<int, int>(-1, -1);
 			}
+			rebuildingCache = rebuilding;
+			RelinkFacilities();
+			BuildingsToFoam.RemoveWhere(t => detachArea.Contains(t.Item2)); //a wall was shot away, but its floor was still there
 			if (newCore == null) //wreck
 			{
 				if ((mapComp.ShipMapState == ShipMapState.inCombat && !mapComp.ShipCombatOrigin && detachArea.Count < 100) || mapComp.ShipMapState == ShipMapState.inTransit) //float wrecks except in case the last bridge was destroyed
@@ -1493,7 +1493,6 @@ namespace SaveOurShip2
 					}
 					return;
 				}
-				newCore = (Building)detachArea.First().GetThingList(Map).First(t => t.TryGetComp<CompShipCachePart>() != null);
 			}
 			if (ModSettings_SoS.debugMode)
 				Log.Message("SOS2: ".Colorize(Color.cyan) + map + " Ship ".Colorize(Color.green) + Index + " Detach new ship/wreck with: " + newCore);
@@ -1506,7 +1505,7 @@ namespace SaveOurShip2
 			}*/
 			//make new ship
 
-			int mergeToIndex = ShipInteriorMod2.WorldComp.AddNewShip(mapComp.ShipsOnMap, newCore);
+			int mergeToIndex = newCore != null ? ShipInteriorMod2.WorldComp.AddNewShip(mapComp.ShipsOnMap, newCore) : ShipInteriorMod2.WorldComp.AddNewShip(mapComp.ShipsOnMap, Map, detachArea.First());
 			if (mapComp.ShipMapState == ShipMapState.inCombat)
 			{
 				if (mapComp.HasShipMapAI)
@@ -1528,6 +1527,7 @@ namespace SaveOurShip2
 			HashSet<Thing> toDestroy = new HashSet<Thing>();
 			HashSet<Thing> toReplace = new HashSet<Thing>();
 			HashSet<Pawn> toKill = new HashSet<Pawn>();
+			List<IntVec3> floor = detachArea.Where(vec => ShipFloor.At(Map, vec)).ToList();
 			int minX = int.MaxValue;
 			int maxX = int.MinValue;
 			int minZ = int.MaxValue;
@@ -1563,13 +1563,15 @@ namespace SaveOurShip2
 				if (vec.z > maxZ)
 					maxZ = vec.z;
 			}
-			if (toReplace.Any()) //any shipPart, make a floating wreck
+			if (toReplace.Any() || floor.Any()) //any shipPart, make a floating wreck
 			{
 				DetachedShipPart part = (DetachedShipPart)ThingMaker.MakeThing(ResourceBank.ThingDefOf.DetachedShipPart);
 				part.Position = new IntVec3(minX, 0, minZ);
 				part.xSize = maxX - minX + 1;
 				part.zSize = maxZ - minZ + 1;
 				part.wreckage = new byte[part.xSize, part.zSize];
+				foreach (IntVec3 vec in floor)
+					part.wreckage[vec.x - minX, vec.z - minZ] = 2;
 				foreach (Thing t in toReplace)
 				{
 					var comp = t.TryGetComp<CompShipCachePart>();
@@ -1604,7 +1606,7 @@ namespace SaveOurShip2
 			}
 			foreach (IntVec3 c in detachArea)
 			{
-				Map.terrainGrid.RemoveTopLayer(c, false);
+				ShipFloor.Strip(Map, c);
 				Map.roofGrid.SetRoof(c, null);
 			}
 			ShipInteriorMod2.MoveShipFlag = false;
@@ -1671,7 +1673,7 @@ namespace SaveOurShip2
 		{
 			if (Core != null)
 			{
-				return Core.ShipName;
+				return Name;
 			}
 			return "SoS.Ship.WreckName".Translate();
 		}

@@ -114,7 +114,7 @@ namespace SaveOurShip2
 						replacement.TryGetComp<CompTempControl>().TargetTemperature = tempComp.TargetTemperature;
                         ((Building_ShipVent)replacement).heatWithPower = ((Building_ShipVent)t).heatWithPower;
 					}
-					if (t.def.defName == "ShipAirlock" || t.def.defName == "ShipAirlockMech") //maintain "hold open"
+					if (t.def.defName == "ShipAirlock" || t.def.defName == "ShipAirlockMech" || t.def == EP_DefOf.Autodoor) //maintain "hold open"
 					{
 						((Building_ShipAirlock)replacement).holdOpenInt = ((Building_ShipAirlock)t).holdOpenInt;
 						bool forbidden = ((Building_ShipAirlock)t).GetComp<CompForbiddable>()?.Forbidden ?? false;
@@ -130,8 +130,27 @@ namespace SaveOurShip2
 					toSpawn.Add(replacement);
 				}
 			}
-			if (toDestroy.Count > 0)
+			//plain floor becomes archotech plating, under converted hull its floor
+			bool floor = ShipFloor.At(parent.Map, c) && !c.GetThingList(parent.Map).Any(t => !toDestroy.Contains(t) && (t.TryGetComp<CompShipCachePart>()?.Props.isHull ?? false));
+			if (floor)
 			{
+				int shipIndex = mapComp.ShipIndexOnVec(c);
+				if (shipIndex > 0)
+					mapComp.ShipsOnMap[shipIndex].RemoveFloor(c);
+				if (!toSpawn.Any(t => t.TryGetComp<CompShipCachePart>()?.Props.isHull ?? false))
+				{
+					Thing plating = ThingMaker.MakeThing(ResourceBank.ThingDefOf.ShipHullTileArchotech);
+					plating.Position = c;
+					plating.SetFaction(Faction.OfPlayer);
+					if (shipIndex > 0)
+						mapComp.ShipsOnMap[shipIndex].AddToCache(plating as Building);
+					toSpawn.Insert(0, plating);
+				}
+			}
+			if (toSpawn.Count > 0)
+			{
+				if (toDestroy.Any(t => t.def == ThingDefOf.GravshipHull || t.def == EP_DefOf.Autodoor)) //the new hull leads power and heat itself
+					ShipDesignParts.RemoveLines(parent.Map, c, true);
 				ShipInteriorMod2.MoveShipFlag = true;
 				TerrainDef terrain = parent.Map.terrainGrid.TerrainAt(c);
 				TerrainDef foundation = parent.Map.terrainGrid.FoundationAt(c);
@@ -146,11 +165,15 @@ namespace SaveOurShip2
 				{
 					t.Destroy();
 				}
+				if (floor)
+					ShipFloor.Strip(parent.Map, c);
 				foreach (Thing replacement in toSpawn)
 				{
 					replacement.SpawnSetup(parent.Map, false);
 					FleckMaker.ThrowSmoke(replacement.DrawPos, parent.Map, 2);
 				}
+				if (floor && ShipFloor.IsFloor(parent.Map.terrainGrid.TerrainAt(c))) //laid by another part that still stands here
+					parent.Map.terrainGrid.SetTerrain(c, ResourceBank.TerrainDefOf.FakeFloorInsideShipArchotech);
 				parent.Map.roofGrid.SetRoof(c, ResourceBank.RoofDefOf.RoofShip);
 				if (foundation != null && foundation == ResourceBank.TerrainDefOf.VGE_GravshipSubarmor)
 				{

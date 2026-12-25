@@ -31,7 +31,7 @@ namespace SaveOurShip2
 			foreach (IntVec3 tile in adjacent)
 			{
 				Thing clamp = map.GetThingOfDefAt(tile, ResourceBank.ThingDefOf.ShipAirlockBeam);
-				if (clamp != null)
+				if (clamp != null || ShipDesignParts.HasClamp(map, tile))
 				{
 					rootTiles.Add(tile);
 				}
@@ -164,6 +164,7 @@ namespace SaveOurShip2
 				ResourceBank.ThingDefOf.ShipAirlock,
 				ResourceBank.ThingDefOf.ShipAirlockArchotech,
 				ResourceBank.ThingDefOf.ShipAirlockMech,
+				EP_DefOf.Autodoor,
 
 			});
 		}

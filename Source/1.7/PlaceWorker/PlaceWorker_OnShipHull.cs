@@ -24,7 +24,7 @@ namespace SaveOurShip2
 
 		public static void HasPlatingAndRestrictedBayFor(BuildableDef def, IntVec3 location, Map map, out bool hasPlating, out bool hasRestrictedBay)
         {
-			hasPlating = false;
+			hasPlating = ShipFloor.At(map, location) && ShipFloor.OwnedByPlayer(map, location);
 			hasRestrictedBay = false;
 			foreach (Thing t in location.GetThingList(map))
 			{

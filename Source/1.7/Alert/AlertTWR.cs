@@ -41,8 +41,7 @@ namespace SaveOurShip2
 				defaultPriority = AlertPriority.High;
 				defaultLabel = "SoS.Alert.MovemenyBlocked".Translate();
 				defaultExplanation = "SoS.Alert.MovemenyBlockedDesc".Translate();
-				List<Thing> culprits = blockingShip?.GetCulpritsForAlert() ?? new List<Thing>();
-				return AlertReport.CulpritsAre(culprits);
+				return blockingShip?.AlertReport() ?? AlertReport.Inactive;
 			}
 			else
 			{

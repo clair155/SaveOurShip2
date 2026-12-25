@@ -39,7 +39,16 @@ namespace SaveOurShip2
 				Destroy();
 				return;
 			}
-			if (FlammableList.TryRandomElement(out Thing target))
+			if (parent == null && ShipFloor.At(Map, Position) && Rand.Chance(1f / (FlammableList.Count + 1))) //the floor is one more target
+			{
+				IntVec3 position = Position;
+				Map map = Map;
+				ShipFloor.TakeDamage(map, position, Def.fireDamageDef, Def.damageBase + Def.damagePerFireSize * fireSize);
+				lastDamageTick = Find.TickManager.TicksGame;
+				if (!ShipFloor.At(map, position))
+					GenExplosion.DoExplosion(position, map, 1.9f, Def.fireDamageDef, null);
+			}
+			else if (FlammableList.TryRandomElement(out Thing target))
 			{
 				IntVec3 position = Position;
 				Map map = Map;

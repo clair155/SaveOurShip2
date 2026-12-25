@@ -376,6 +376,26 @@ namespace SaveOurShip2
 				mapComp.CacheOff = true;
 
 				Scribe.loader.crossRefs.ResolveAllCrossReferences();
+				Scribe.mode = LoadSaveMode.PostLoadInit; //as in a save, parts of gravships are not ready without it
+				foreach (Building building in scen.toLoad.OfType<Building>())
+				{
+					try
+					{
+						building.ExposeData();
+					}
+					catch (Exception e)
+					{
+						Log.Warning(e.Message + "\n" + e.StackTrace);
+					}
+				}
+				Scribe.mode = LoadSaveMode.Inactive;
+				Scribe.loader.initer.Clear();
+
+				for (int i = 0; i < scen.terrainPos.Count; i++) //the floor first
+				{
+					if (scen.terrainDefs[i]?.isFoundation ?? false)
+						spaceMap.terrainGrid.SetTerrain(scen.terrainPos[i], scen.terrainDefs[i]);
+				}
 
 				foreach (Thing thing in scen.toLoad.OrderByDescending(t => t.TryGetComp<CompShipCachePart>()?.Props.HasOwnFloor ?? false)) //plating first, hull on bare ground lays its own
 				{
@@ -453,7 +473,8 @@ namespace SaveOurShip2
 
 				for (int i = 0; i < scen.terrainPos.Count; i++)
 				{
-					spaceMap.terrainGrid.SetTerrain(scen.terrainPos[i], scen.terrainDefs[i]);
+					if (spaceMap.terrainGrid.FoundationAt(scen.terrainPos[i]) != scen.terrainDefs[i])
+						spaceMap.terrainGrid.SetTerrain(scen.terrainPos[i], scen.terrainDefs[i]);
 				}
 
 				for (int i = 0; i < scen.roofPos.Count; i++)

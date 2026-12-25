@@ -1,0 +1,6 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+	<!-- The Japanese texts of Odyssey tell about the thrusters without this mod and without Vanilla Gravship Expanded -->
+	<SmallThruster.description>船を軌道上まで打ち上げられる,小型のアストロ燃料スラスターです.パイプでつないだタンクからアストロ燃料を使います.後ろには,大型の建築物や船自身のない空きが必要です.1つにつき,グラヴシップの最大サイズも少し増えます.\n\n推力: 500\n燃料の使用量: 毎秒1アストロ燃料</SmallThruster.description>
+	<LargeThruster.description>耐熱性の真空岩で内部を保護した,高度なアストロ燃料スラスターです.小型の2倍の力があります.パイプでつないだタンクからアストロ燃料を使います.後ろには,大型の建築物や船自身のない空きが必要です.1つにつき,グラヴシップの最大サイズも少し増えます.\n\n建材として必要になる真空岩ブロックは,軌道上の小惑星から入手できます.\n\n推力: 1000\n燃料の使用量: 毎秒2アストロ燃料</LargeThruster.description>
+</LanguageData>

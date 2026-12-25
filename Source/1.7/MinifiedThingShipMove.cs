@@ -12,6 +12,7 @@ namespace SaveOurShip2
 	class MinifiedThingShipMove : MinifiedThing
 	{
 		public Building shipRoot;
+		public SpaceShipCache wreck; //can be nothing but floor, then it has no root
 		public IntVec3 bottomLeftPos;
 		public byte shipRotNum;
 		public bool includeRock = false;
@@ -41,7 +42,7 @@ namespace SaveOurShip2
 						}
 						SpaceShipCache.ConsumeFuel(engines, fuelPaidByTarget);
 					}
-					ShipInteriorMod2.MoveShip(shipRoot, targetMap, InstallBlueprintUtility.ExistingBlueprintFor(this).Position - bottomLeftPos, fac, shipRotNum, includeRock);
+					ShipInteriorMod2.MoveShip(shipRoot ?? ShipFloor.TempRoot(wreck), targetMap, InstallBlueprintUtility.ExistingBlueprintFor(this).Position - bottomLeftPos, fac, shipRotNum, includeRock);
 				}
 				if (!Destroyed)
 					Destroy(DestroyMode.Vanish);

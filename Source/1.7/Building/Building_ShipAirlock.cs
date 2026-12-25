@@ -181,10 +181,12 @@ namespace SaveOurShip2
 			if (startTick > 0 && ticks > startTick)
 			{
 				startTick = 0;
-				if (mapComp.ShipMapState != ShipMapState.inCombat && CanDock())
+				if (mapComp.ShipMapState != ShipMapState.inCombat && !ShipMoves && CanDock())
 				{
 					SpawnDock();
 				}
+				else
+					unfoldComp.Target = 0f;
 			}
 			if ((ticks & 0x3F) == 0 && this.Map.IsSOS2Space()) //for the other threads
 				Outerdoor();
@@ -225,7 +227,7 @@ namespace SaveOurShip2
 				else
 					toggleDock.icon = ContentFinder<Texture2D>.Get("UI/DockingOff");
 
-				if (startTick > 0 || !powerComp.PowerOn || !canDock)
+				if (startTick > 0 || !powerComp.PowerOn || !canDock || ShipMoves)
 				{
 					toggleDock.Disable();
 				}
@@ -275,6 +277,7 @@ namespace SaveOurShip2
 		{
 			return cell.InBounds(Map) && !cell.GetThingList(Map).Any(t => t.def != ResourceBank.ThingDefOf.WallShipAirlockBeam);
 		}
+		private bool ShipMoves => mapComp.mapParent?.movingDrawPos ?? false; //a docking tube would stay behind
 		public bool CanDock() //check if all clear, set dist
 		{
 			if (docked)

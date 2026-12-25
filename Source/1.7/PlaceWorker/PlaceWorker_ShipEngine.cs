@@ -12,17 +12,9 @@ namespace SaveOurShip2
 		{
 			if (ShipInteriorMod2.HasSoS2CK)
 				return AcceptanceReport.WasAccepted;
-			CompEngineTrail engineprev = null;
-			var mapComp = map.GetComponent<ShipMapComp>();
-			if (mapComp.ShipsOnMap.Values.Any(s => s.Engines.Any()))
-			{
-				//prefer player owned non wreck ships
-				if (mapComp.ShipsOnMap.Values.Any(s => s.Engines.Any() && !s.IsWreck && s.Faction == Faction.OfPlayer))
-					engineprev = mapComp.ShipsOnMap.Values.Where(s => s.Engines.Any() && !s.IsWreck && s.Faction == Faction.OfPlayer).First().Engines.First();
-				else if (mapComp.ShipsOnMap.Values.Any(s => s.Engines.Any()))
-					engineprev = mapComp.ShipsOnMap.Values.First(s => s.Engines.Any()).Engines.First();
-			}
-			if (engineprev != null && engineprev.parent.Rotation != rot)
+			//prefer ships with a bridge, engines of others do not count. An engine that gets a new place can be turned if it is the only one
+			SpaceShipCache ship = map.GetComponent<ShipMapComp>().ShipsOnMap.Values.Where(s => s.Engines.Any(e => e.parent != thingToIgnore && e.parent.Faction == Faction.OfPlayer)).OrderBy(s => s.IsWreck).FirstOrDefault();
+			if (ship != null && ship.Rot != rot.AsInt)
 				return (AcceptanceReport)TranslatorFormattedStringExtensions.Translate("SoS.EnginePlaceRotation");
 			return AcceptanceReport.WasAccepted;
 		}

@@ -86,16 +86,23 @@ namespace SaveOurShip2
 		{
 			outputLevel = outputLevel >= 2 ? 0 : outputLevel + 1;
 		}
-		public bool InSlowDown => mapComp?.MoveToMap != null && Vector3.Distance(targetDrawPos, drawPos) <= 3f; //close to landing
+		public const float SlowDownDistance = 3f;
+		public bool InSlowDown => mapComp != null && ShipDestination.LandingPos(mapComp) != null && Vector3.Distance(targetDrawPos, drawPos) <= SlowDownDistance; //close to landing
 		public void SetNominalPos(bool hover)
 		{
 			Radius = hover ? ShipInteriorMod2.hoverRadius : ShipInteriorMod2.spaceRadius;
 		}
 		public void StartMoving(Vector2 dir)
 		{
+			if (!movingDrawPos)
+			{
+				foreach (SpaceShipCache ship in mapComp.ShipsOnMap.Values.Where(s => s.Faction == Faction.OfPlayer))
+					ShipInteriorMod2.CloseHull(ship.Buildings);
+			}
 			direction = dir;
 			mapComp.EnginesOn = true;
 			movingDrawPos = true;
+			NoWalkOffMovingShip.CallBack(Map);
 		}
 		public void StopMoving()
 		{
@@ -476,6 +483,14 @@ namespace SaveOurShip2
 		public override IEnumerable<FloatMenuOption> GetTransportersFloatMenuOptions(IEnumerable<IThingHolder> pods, Action<PlanetTile, TransportersArrivalAction> launchAction)
 		{
 			return new List<FloatMenuOption>();
+		}
+
+		// Do not allow sending Odyssey shuttle to enemy ship, bypassing PD
+		public override IEnumerable<FloatMenuOption> GetShuttleFloatMenuOptions(IEnumerable<IThingHolder> pods, Action<PlanetTile, TransportersArrivalAction> launchAction)
+		{
+			if (HasMap && mapComp.ShipMapState == ShipMapState.inCombat && Map != ShipInteriorMod2.FindPlayerShipMap())
+				return new List<FloatMenuOption> { new FloatMenuOption("SoS.CantLaunchToEnemyMap".Translate(), null) };
+			return base.GetShuttleFloatMenuOptions(pods, launchAction);
 		}
 
 		public override bool ShouldRemoveMapNow(out bool alsoRemoveWorldObject) //on tick check to remove

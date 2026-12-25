@@ -57,7 +57,7 @@ namespace SaveOurShip2
 								result = false;
 								break;
 							}
-							if (vec.GetFirstBuilding(map) != null)
+							if (vec.GetFirstBuilding(map) != null || ShipFloor.At(map, vec))
 							{
 								result = false;
 								break;

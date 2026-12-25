@@ -158,7 +158,7 @@ namespace SaveOurShip2
 			}*/
 			if (!(this is Projectile_ExplosiveShipPsychic))
 			{
-				if (this.Spawned && this.ExactPosition.ToIntVec3().GetThingList(this.Map).Any(t => t is Building b && (b.TryGetComp<CompShipCachePart>()?.Props.isPlating ?? false)))
+				if (this.Spawned && (ShipFloor.At(this.Map, this.ExactPosition.ToIntVec3()) || this.ExactPosition.ToIntVec3().GetThingList(this.Map).Any(t => t is Building b && (b.TryGetComp<CompShipCachePart>()?.Props.isPlating ?? false))))
 				{
 					Explode();
 				}

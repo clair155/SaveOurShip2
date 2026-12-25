@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
 
 namespace SaveOurShip2
@@ -32,8 +33,8 @@ namespace SaveOurShip2
 			ShipMapComp mapComp = __instance.GetComponent<ShipMapComp>();
 			if (mapComp == null)
 				return;
-			//Buildings.Count is the source of truth (BuildingCount field can drift)
-			foreach (int index in mapComp.ShipsOnMap.Where(s => s.Value?.Buildings.NullOrEmpty() ?? true).Select(s => s.Key).ToList())
+			//PartCount is the source of truth (BuildingCount field can drift)
+			foreach (int index in mapComp.ShipsOnMap.Where(s => (s.Value?.PartCount ?? 0) == 0).Select(s => s.Key).ToList())
 			{
 				mapComp.RemoveShipFromCache(index);
 			}
@@ -52,14 +53,38 @@ namespace SaveOurShip2
 		}
 	}
 
+	// The mishap "thrusters broke down" of a bad landing leaves out the engines that can't break.
+	[HarmonyPatch(typeof(LandingOutcomeWorker_ThrusterBreakdown), nameof(LandingOutcomeWorker_ThrusterBreakdown.ApplyOutcome))]
+	public static class ThrusterBreakdown_ShipEngine
+	{
+		public static bool Prefix(LandingOutcomeWorker_ThrusterBreakdown __instance, Gravship gravship)
+		{
+			List<ThingWithComps> thrusters = gravship.Engine.GravshipComponents.Select(c => c.parent).Where(t => t.HasComp<CompGravshipThruster>()).ToList();
+			if (thrusters.RemoveAll(t => t.HasComp<CompShipEngineBreakdownable>()) == 0)
+				return true;
+			if (thrusters.Count == 0)
+				return false;
+			thrusters = thrusters.InRandomOrder().Take(Rand.RangeInclusive(2, 3)).ToList();
+			foreach (ThingWithComps thruster in thrusters)
+				thruster.GetComp<CompBreakdownable>()?.DoBreakdown();
+			__instance.SendStandardLetter(gravship.Engine, "ThrustersBrokeDown".Translate() + ":\n" + thrusters.Select(t => t.LabelCap).ToLineList(" - "), new LookTargets(thrusters));
+			return false;
+		}
+	}
+
 	// While a SOS2 engine isn't linked to a grav engine, the comp's red "not functional: not connected"
 	// inspect text is just noise on a working SOS2 engine - blank the thruster inspect line in that case.
+	// Gravship thrusters need the grav engine, but on a ship without one (captured) they work too.
+	// A blocked engine can't be linked, there the text tells what is in the way.
 	[HarmonyPatch(typeof(CompGravshipThruster), nameof(CompGravshipThruster.CompInspectStringExtra))]
 	public static class CompGravshipThruster_InspectString_ShipEngine
 	{
 		public static void Postfix(CompGravshipThruster __instance, ref string __result)
 		{
-			if (__instance.parent.TryGetComp<CompEngineTrail>() != null && __instance.LinkedBuildings.NullOrEmpty())
+			CompEngineTrail engine = __instance.parent.TryGetComp<CompEngineTrail>();
+			if (engine == null || !__instance.LinkedBuildings.NullOrEmpty() || __instance.Blocked)
+				return;
+			if (!(engine is CompThrusterTrail) || (engine.ship != null && engine.ship.GravEngines.Count == 0))
 				__result = "";
 		}
 	}

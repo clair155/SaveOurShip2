@@ -222,12 +222,15 @@ namespace SaveOurShip2
 
 			// Simple damage model for now
 			Dictionary<Thing, float> thingsDamage = new Dictionary<Thing, float>();
+			Dictionary<IntVec3, float> floorDamage = new Dictionary<IntVec3, float>();
 			List<Thing> halfDamageList = new List<Thing>();
 			List<Thing> fullDamageList = new List<Thing>();
 			foreach (IntVec3 cell in explosionArea.Where(x => x.DistanceToSquared(impactPoint) <= radiusSquared))
 			{
 				float distance = cell.DistanceTo(impactPoint);
 				float currentDamage = damageFromDistance.Evaluate(distance/radius) * damage;
+				if (ShipFloor.At(mapComp.map, cell))
+					floorDamage.Add(cell, currentDamage);
 				foreach (Thing t in cell.GetThingList(mapComp.map))
 				{
 					if (!thingsDamage.ContainsKey(t))
@@ -245,7 +248,13 @@ namespace SaveOurShip2
 			int destroyedBuildings = 0;
 			// Have to cache this as actually apllying damage could end battle and enemy map could become graveyard 
 			string mapName = mapComp.map.GetNameForLogs();
+			Map map = mapComp.map;
 			applyDamage(thingsDamage, out destroyedBuildings);
+			foreach (KeyValuePair<IntVec3, float> floor in floorDamage)
+			{
+				if (Find.Maps.Contains(map))
+					ShipFloor.TakeDamage(map, floor.Key, DamageDefOf.Crush, floor.Value);
+			}
 			Log.Message($"Destroyed buildings on {mapName}: {destroyedBuildings}");			
 		}
 		private void applyDamage(Dictionary<Thing, float> thingsDamage, out int destroyedBuildings)

@@ -33,6 +33,7 @@ namespace SaveOurShip2
 		public override void LoadedGame()
 		{
 			ModCompatibilityWarning();
+			HiddenResearch.StopCurrentProject();
 		}
 
 		// Laurence042.Sos2ShipHullPlatingIsGravshipSubstructure 

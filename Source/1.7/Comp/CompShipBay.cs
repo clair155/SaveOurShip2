@@ -119,6 +119,8 @@ namespace SaveOurShip2
 		{
 			if (occArea.Width > Props.maxShuttleSize || occArea.Height > Props.maxShuttleSize)
 				return false;
+			if (occArea.Any(v => PassengerShuttleBay.IsAt(v, parent.Map)))
+				return false;
 			foreach (BayInomingShuttle incoming in incomingShuttles)
 			{
 				foreach (IntVec3 v in occArea)
@@ -143,7 +145,7 @@ namespace SaveOurShip2
 			{
 				foreach (IntVec3 vec in bayRect)
 				{
-					if (!vec.Impassable(parent.Map) && !IsReservedForOtherShuttle(vec, vehicle))
+					if (!vec.Impassable(parent.Map) && !PassengerShuttleBay.IsAt(vec, parent.Map) && !IsReservedForOtherShuttle(vec, vehicle))
 					{
 						return vec;
 					}
@@ -166,7 +168,7 @@ namespace SaveOurShip2
 				bool fits = true;
 				foreach (IntVec3 v in area)
 				{
-					if (invalidPos.Contains(v) || v.Impassable(parent.Map) || v.GetThingList(parent.Map).Any(t => t is VehiclePawn) || IsReservedForOtherShuttle(vec, vehicle))
+					if (invalidPos.Contains(v) || v.Impassable(parent.Map) || v.GetThingList(parent.Map).Any(t => t is VehiclePawn || t is Building_PassengerShuttle) || IsReservedForOtherShuttle(vec, vehicle))
 					{
 						invalidPos.Add(v);
 						fits = false;

@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using PipeSystem;
 using UnityEngine;
 using Verse;
 using Verse.Sound;
@@ -65,10 +66,18 @@ namespace SaveOurShip2
 					return Thrust;
 			}
 		}
-		public bool BurnsAstrofuel => refuelComp != null && refuelComp.Props.fuelFilter.Allows(EP_DefOf.VGE_Astrofuel);
+		public int Mass => Props.mass > 0 ? Props.mass : parent.def.Size.Area * 60;
+		public virtual bool BurnsAstrofuel => refuelComp != null && refuelComp.Props.fuelFilter.Allows(EP_DefOf.VGE_Astrofuel);
 		//a launch from the ground sets this place behind the engine on fire
 		public IntVec3 ExhaustPos => parent.Position - parent.Rotation.FacingCell * 3;
 		public bool PodFueled => refuelComp != null && refuelComp.Props.fuelFilter.AllowedThingDefs.Contains(ResourceBank.ThingDefOf.ShuttleFuelPods);
+		//fuel in the engine itself, a fuel pod is worth two chemfuel
+		public virtual float TankFuel => refuelComp == null ? 0f : PodFueled ? refuelComp.Fuel * 2 : refuelComp.Fuel;
+		public virtual float TankCapacity => refuelComp == null ? 0f : PodFueled ? refuelComp.Props.fuelCapacity * 2 : refuelComp.Props.fuelCapacity;
+		//the pipe net with more fuel for it
+		public virtual PipeNet FuelNet => refuelComp == null ? null : parent.TryGetComp<CompRefillWithPipes>()?.PipeNet;
+		//takes a ship off the ground with its fuel
+		public virtual bool ReadyForLaunch => !Props.energy && !Props.reactionless && flickComp.SwitchIsOn && refuelComp.Fuel > 0;
 		public bool active = false;
 		int size;
 		public HashSet<IntVec3> ExhaustArea = new HashSet<IntVec3>();
@@ -76,6 +85,7 @@ namespace SaveOurShip2
 		public CompFlickable flickComp;
 		public CompRefuelable refuelComp;
 		public CompPowerTrader powerComp;
+		public CompGravshipThruster thruster;
 		public SpaceShipCache ship; //set by the ship cache
 
 		public virtual bool CanFire()
@@ -136,6 +146,23 @@ namespace SaveOurShip2
 				}
 			}
 			return false;
+		}
+		public virtual void UseTank(float part)
+		{
+			refuelComp?.ConsumeFuel(part * refuelComp.Fuel);
+		}
+		//uses the fuel for a second, false if the engine has to stop
+		protected virtual bool Burn()
+		{
+			if (!flickComp.SwitchIsOn || !powerComp.PowerOn)
+				return false;
+			if (refuelComp != null)
+			{
+				if (refuelComp.Fuel == 0)
+					return false;
+				refuelComp.ConsumeFuel(FuelUse);
+			}
+			return true;
 		}
 		public void On()
 		{
@@ -267,6 +294,7 @@ namespace SaveOurShip2
 			flickComp = parent.TryGetComp<CompFlickable>();
 			refuelComp = parent.TryGetComp<CompRefuelable>();
 			powerComp = parent.TryGetComp<CompPowerTrader>();
+			thruster = parent.TryGetComp<CompGravshipThruster>();
 			mapComp = parent.Map.GetComponent<ShipMapComp>();
 			size = parent.def.size.x;
 			if (Props.reactionless)
@@ -275,7 +303,11 @@ namespace SaveOurShip2
 			CellRect rectToKill = GenAdjExtension.GetDirectAdjacentRect(parent.Position.ToIntVec2, parent.Rotation.Rotated(RotationDirection.Opposite).rotInt, parent.OccupiedRect(),
 				Props.killZoneWidth, Props.killZoneLength, Props.killZoneExtraOffset);
 
-			ExhaustArea = GetExhaustArea(parent.Position, parent.Rotation, parent.def, parent.Map);
+			ExhaustArea = FindExhaustArea();
+		}
+		protected virtual HashSet<IntVec3> FindExhaustArea()
+		{
+			return GetExhaustArea(parent.Position, parent.Rotation, parent.def, parent.Map);
 		}
 		public override void PostDeSpawn(Map map, DestroyMode mode = DestroyMode.Vanish)
 		{
@@ -330,23 +362,16 @@ namespace SaveOurShip2
 		public override void CompTick()
 		{
 			base.CompTick();
+			if (parent.IsHashIntervalTick(GenTicks.TickRareInterval)) //a thruster looks for things behind it in its rare ticks, but engines have none
+				thruster?.CompTickRare();
 			if (active)
 			{
 				if (Find.TickManager.TicksGame % 60 == 0)
 				{
-					if (!flickComp.SwitchIsOn || !powerComp.PowerOn)
+					if (!Burn())
 					{
 						Off();
 						return;
-					}
-					if (refuelComp != null)
-					{
-						if (refuelComp.Fuel == 0)
-						{
-							Off();
-							return;
-						}
-						refuelComp.ConsumeFuel(FuelUse);
 					}
 					/*if (!Props.soundWorking.NullOrUndefined())
 					{
@@ -375,6 +400,12 @@ namespace SaveOurShip2
 					{
 						t.TakeDamage(new DamageInfo(DamageDefOf.Bomb, 100));
 					}
+				}
+				foreach (IntVec3 cell in ExhaustArea)
+				{
+					if (!parent.Spawned)
+						break;
+					ShipFloor.TakeDamage(parent.Map, cell, DamageDefOf.Bomb, 100);
 				}
 			}
 		}
