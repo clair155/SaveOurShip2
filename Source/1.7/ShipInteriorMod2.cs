@@ -156,6 +156,8 @@ namespace SaveOurShip2
 		public ShipInteriorMod2(ModContentPack content) : base(content)
 		{
 			base.GetSettings<ModSettings_SoS>();
+			if (ModIntegration.HasActiveModWithIdentifierAndOptionalSuffix("brrainz.harmony"))
+				HarmonyPatchesDBH.Apply();
 		}
 		public const string SOS2version = "GithubV2.9.1";
 		public const int SOS2ReqCurrentMinor = 5;
