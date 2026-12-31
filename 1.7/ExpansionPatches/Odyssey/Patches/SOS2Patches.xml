@@ -265,14 +265,14 @@
     <Operation Class="PatchOperationReplace">
         <xpath>Defs/ThingDef[defName="Ship_LifeSupport"]/description</xpath>
         <value>
-            <description>Recycles the water of the ship. This only works together with Dubs Bad Hygiene, without it the system has no use.\n\nIt does not make oxygen. The crew needs oxygen pumps to stay alive.</description>
+            <description>Recycles the water of the ship. It has no use without Dubs Bad Hygiene.\n\nIt does not make oxygen. The crew needs oxygen pumps.</description>
         </value>
     </Operation>
 
     <Operation Class="PatchOperationReplace">
         <xpath>Defs/ThingDef[defName="Ship_LifeSupport_Small"]/description</xpath>
         <value>
-            <description>Recycles the water of the ship. This only works together with Dubs Bad Hygiene, without it the system has no use. This version sacrifices power efficiency for a more compact design that can fit on small ships.\n\nIt does not make oxygen. The crew needs oxygen pumps to stay alive.</description>
+            <description>A compact water recycler for small ships that uses more power for its size. It has no use without Dubs Bad Hygiene.\n\nIt does not make oxygen. The crew needs oxygen pumps.</description>
         </value>
     </Operation>
 
@@ -352,7 +352,7 @@
     <Operation Class="PatchOperationReplace">
         <xpath>Defs/ResearchProjectDef[defName="ShipSpaceSuits"]/discoveredLetterText</xpath>
         <value>
-            <discoveredLetterText>You now have the technology to create survival belts. They protect your colonists from vacuum for a few hours, for example after a hull breach.\n\nFor longer work outside the ship your colonists need vacsuits. Genes and implants can protect them too. Inside the ship they are safe in closed rooms with oxygen pumps.&#10;&#10;&lt;color=#00FFFF&gt;Save Our Ship 2&lt;/color&gt;</discoveredLetterText>
+            <discoveredLetterText>You can now make survival belts, which protect your colonists from vacuum for a few hours.\n\nFor longer work outside the ship, your colonists need vacsuits, or genes or implants that protect them. &lt;color=#00FFFF&gt;Save Our Ship 2&lt;/color&gt;</discoveredLetterText>
         </value>
     </Operation>
 
@@ -374,14 +374,14 @@
     <Operation Class="PatchOperationReplace">
         <xpath>Defs/ResearchProjectDef[defName="ShipEngine"]/description</xpath>
         <value>
-            <description>Construct RCS thrusters that turn a ship in space, and learn to master the heat of large engines. Groundwork for nuclear engines and for shuttles.</description>
+            <description>Construct RCS thrusters that turn a ship in space. Groundwork for nuclear engines and shuttles.</description>
         </value>
     </Operation>
 
     <Operation Class="PatchOperationReplace">
         <xpath>Defs/ResearchProjectDef[defName="ShipEngine"]/discoveredLetterText</xpath>
         <value>
-            <discoveredLetterText>The thrusters of gravships take your ship into orbit, their research is in the gravtech projects.\n\nLarge ships also need RCS thrusters to turn in space. You can build them from now on. They and the stronger engines that you can research later are grouped together on the same button in the Architect menu, Ship tab.</discoveredLetterText>
+            <discoveredLetterText>Gravship thrusters take your ship into orbit. They are researched in the gravtech projects.\n\nLarge ships also need RCS thrusters to turn in space. You can now build them from the Ship tab.</discoveredLetterText>
         </value>
     </Operation>
 
@@ -396,7 +396,7 @@
     <Operation Class="PatchOperationReplace">
         <xpath>Defs/ResearchProjectDef[defName="ShipPilotSeat"]/description</xpath>
         <value>
-            <description>Construct the stations that command a ship in space: tactical consoles to aim its weapons and science consoles to scan sites and enemy ships. Drone cores can pilot a ship in combat without a crew.</description>
+            <description>Construct tactical consoles to aim the weapons of a ship and science consoles to scan sites and enemy ships. Drone cores can pilot a ship in combat without a crew.</description>
         </value>
     </Operation>
 

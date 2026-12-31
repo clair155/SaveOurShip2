@@ -47,7 +47,7 @@
 	
 	<!-- hover -->
 	<SoS.HoverAchieved>Hovering</SoS.HoverAchieved>
-	<SoS.HoverAchievedDesc>Your ship has reached its hover altitude, just above the ground. From here it can fly to another place on the planet and land there.\n\nThe air outside is thin but breathable, and it is about as warm as on the ground below. Gravity still pulls at everyone, though. Anyone who leaves the ship will fall to their death.</SoS.HoverAchievedDesc>
+	<SoS.HoverAchievedDesc>Your ship is hovering just above the ground. From here it can fly to another place on the planet and land there.\n\nThe air outside is thin but breathable. Anyone who leaves the ship will fall to their death.</SoS.HoverAchievedDesc>
 	
 	<!-- sat -->
 	<SoS.SatelliteRepairFail>Repair failed</SoS.SatelliteRepairFail>

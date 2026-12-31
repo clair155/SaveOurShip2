@@ -3,9 +3,9 @@
 	<!-- Only the texts about landing and about the places that sensors find, the rest of this mod has no Japanese texts -->
 	<SoS.DiscoveredBySensors>船のセンサーが情報を検出し,</SoS.DiscoveredBySensors>
 	<SoS.LandAnywhere>着陸する場所を選ぶ</SoS.LandAnywhere>
-	<SoS.LandAnywhereDesc>世界地図で場所を選び,この船をそこに着陸させます.何もない土地,集落,サイト,軌道上の場所を選べます.\n\n着くまでエンジンが燃料を使い続けます.遠い場所へ行くときは,先に軌道上で近くまで移動してください.</SoS.LandAnywhereDesc>
+	<SoS.LandAnywhereDesc>世界地図で選んだ場所に,この船を着陸させます.\n\n着くまで燃料を使い続けます.遠い場所へは,先に軌道上で近づいてください.</SoS.LandAnywhereDesc>
 	<SoS.FlyToPlace>別の場所へ飛ぶ</SoS.FlyToPlace>
-	<SoS.FlyToPlaceDesc>世界地図で場所を選び,この船を発進させて,軌道に上がらずにそこへ着陸させます.何もない土地,集落,サイト,軌道上の場所を選べます.</SoS.FlyToPlaceDesc>
+	<SoS.FlyToPlaceDesc>世界地図で選んだ場所へ,軌道に上がらずに飛んで着陸します.</SoS.FlyToPlaceDesc>
 	<SoS.FlightInfo>燃料: {0} / {1}\n飛行時間: {2}</SoS.FlightInfo>
 	<SoS.FlightFuelWarning>この飛行には燃料が約{0}必要ですが,船には{1}しかありません.エンジンが止まると船は地上に落ちます.\n\nそれでも飛びますか?</SoS.FlightFuelWarning>
 	<SoS.NothingToLandOn>ここには着陸できるものがありません.</SoS.NothingToLandOn>
@@ -13,11 +13,11 @@
 	<SoS.OtherShipFlies>別の船がまだ移動中です.</SoS.OtherShipFlies>
 	<SoS.OutsideWarning>船の外にいます.船が動くと死んでしまいます.\n\n{0}\n\nそれでも船を動かしますか?</SoS.OutsideWarning>
 	<SoS.LandingRitual>着陸の儀式</SoS.LandingRitual>
-	<SoS.LandingRitualDesc>{0}を{1}に着陸させます.\n\nパイロットと副操縦士が船を降下させます.うまくいくほど,次に発進できるまでの時間が短くなり,事故の危険も下がります.着陸する場所は儀式のあとで選びます.\n\n儀式をしない場合,船はあとで自動的に着陸し,発進したときの品質が使われます.</SoS.LandingRitualDesc>
+	<SoS.LandingRitualDesc>{0}を{1}に着陸させます.\n\n儀式の質が高いほど,次に発進できるまでの時間が短くなり,事故の危険も下がります.着陸場所は儀式のあとで選びます.</SoS.LandingRitualDesc>
 	<SoS.LandingRitualBegin>着陸する</SoS.LandingRitualBegin>
 	<SoS.LandingRitualBegun>着陸の儀式が始まりました.</SoS.LandingRitualBegun>
 	<SoS.LandingRitualCancel>着陸の儀式を中止</SoS.LandingRitualCancel>
-	<SoS.LandingRitualCancelDesc>着陸の儀式をいますぐ中止します.船が着陸するまでは,もう一度始められます.</SoS.LandingRitualCancelDesc>
+	<SoS.LandingRitualCancelDesc>着陸の儀式を中止します.船が着陸するまでは,もう一度始められます.</SoS.LandingRitualCancelDesc>
 	<SoS.LandingRitualCancelConfirm>本当に着陸の儀式を中止しますか?</SoS.LandingRitualCancelConfirm>
 	<SoS.LandingRitualInterrupted>着陸の儀式が中断されました.船はそのまま飛び続け,あとで自動的に着陸します.</SoS.LandingRitualInterrupted>
 </LanguageData>

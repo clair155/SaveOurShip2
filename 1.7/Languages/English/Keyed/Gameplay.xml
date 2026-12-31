@@ -214,9 +214,9 @@
 	<SoS.Land>Land ship ({0})</SoS.Land>
 	<SoS.LandDesc>Land this ship near {0}</SoS.LandDesc>
 	<SoS.LandAnywhere>Choose landing place</SoS.LandAnywhere>
-	<SoS.LandAnywhereDesc>Choose a place on the world map and land this ship there. It can be free land, a settlement, a site or a place in orbit.\n\nThe engines burn fuel all the way. Fly over the planet first if the place is far away.</SoS.LandAnywhereDesc>
+	<SoS.LandAnywhereDesc>Land this ship at a place chosen on the world map.\n\nThe engines burn fuel all the way. If the place is far away, move closer in orbit first.</SoS.LandAnywhereDesc>
 	<SoS.FlyToPlace>Fly to another place</SoS.FlyToPlace>
-	<SoS.FlyToPlaceDesc>Choose a place on the world map, launch this ship and land there without going to orbit. It can be free land, a settlement, a site or a place in orbit.</SoS.FlyToPlaceDesc>
+	<SoS.FlyToPlaceDesc>Launch this ship and land at a place chosen on the world map, without going to orbit.</SoS.FlyToPlaceDesc>
 	<SoS.FlightInfo>Fuel: {0} of {1}\nFlight time: {2}</SoS.FlightInfo>
 	<SoS.FlightFuelWarning>The flight needs about {0} fuel, but the ship has only {1}. It falls to the ground when its engines stop.\n\nFly there anyway?</SoS.FlightFuelWarning>
 	<SoS.NothingToLandOn>There is nothing to land on.</SoS.NothingToLandOn>
@@ -473,7 +473,7 @@
 	<!-- Temporary fix for VehFW to show fule cost. This key wa missing, also resulting strin is crooped, so got to have the number at the start so it is not lost -->
 	<VF_VehicleFuelCost>{0} Fuel cost</VF_VehicleFuelCost>
 	<SoSRestoreHull>Restore hull</SoSRestoreHull>
-	<SoSRestoreHullDesc>Construct new gravship hull, autodoors and floor in place of wreckage and hull foam, with hidden conduits in the walls. Uses the material of the nearest hull, or the one selected in the build menu.</SoSRestoreHullDesc>
+	<SoSRestoreHullDesc>Rebuild wreckage and hull foam as gravship hull, autodoors and floor. Uses the material of the nearest hull, or the one selected in the build menu.</SoSRestoreHullDesc>
 	<SoSAlreadyRestoring>Already restoring this area!</SoSAlreadyRestoring>
 	<SoSMustDesignateWreckage>Must designate wrecked starship hull</SoSMustDesignateWreckage>
 	<SoS.UnDockWarning>Warning: Moving a ship while docked will release all docking clamps.</SoS.UnDockWarning>
@@ -742,7 +742,7 @@ Successful dodge means miss by a lot, projectile doesn't even enter target map.<
 
 	<SOS.NeedGravEngine>Ship requires a grav engine to launch.</SOS.NeedGravEngine>
 	<SOS.MultipleGravEngines>Ship cannot launch because multiple grav engines are present.</SOS.MultipleGravEngines>
-	<SoS.GravFieldWarning>Warning: The grav engine can only carry {0} cells of this ship. The other {1} cells and everything on them will be left behind. Build grav field extenders to make the grav field larger.\n\nDo you want to continue anyway?</SoS.GravFieldWarning>
+	<SoS.GravFieldWarning>Warning: The grav engine can only carry {0} cells of this ship. The other {1} cells and everything on them will be left behind. Build grav field extenders to carry more.\n\nContinue anyway?</SoS.GravFieldWarning>
 	<SOS.NeedMannedConsoles>Ship requires manned consoles.</SOS.NeedMannedConsoles>
 	<SOS.NeedMannedPilotConsole>Ship requires a manned pilot console to launch this size.</SOS.NeedMannedPilotConsole>
 	<SOS.NeedMannedPilotBridge>Ship requires a manned pilot bridge to launch this size.</SOS.NeedMannedPilotBridge>
@@ -752,14 +752,14 @@ Successful dodge means miss by a lot, projectile doesn't even enter target map.<
 	<SoS.ChangePower>Change power output</SoS.ChangePower>
 	<SoS.ChangePowerDesc>Change the ship's power output. \nThe higher the power, the more energy it wastes. Wasting energy offset is 0.2 for each level, so it's more efficient to keep it at a moderate level if you are not in a hurry. \n\nCurrent level: {0}</SoS.ChangePowerDesc>
 	<SoS.HoveringShip>Hover ship</SoS.HoveringShip>
-	<SoS.HoveringShipDesc>Start the ship hover sequence with the current configuration. Ship will hover over the surface, it's useful if you intend to land at locations on the planet.\n\nThe air outside is thin but breathable. Anyone who leaves the ship will fall to their death.</SoS.HoveringShipDesc>
+	<SoS.HoveringShipDesc>Start the ship hover sequence with the current configuration. Ship will hover over the surface, it's useful if you intend to land at locations on the planet.\n\nAnyone who leaves the ship will fall to their death.</SoS.HoveringShipDesc>
 	<SoS.SpeedDownForLanding>Speed slowed down as approaching the destination.</SoS.SpeedDownForLanding>
 	<SoS.LandingRitual>Landing ritual</SoS.LandingRitual>
-	<SoS.LandingRitualDesc>Land {0} at {1}.\n\nThe pilot and the copilot bring the ship down. The better they do, the sooner the ship can launch again and the lower the risk of an incident. You choose the landing place after the ritual.\n\nWithout the ritual, the ship lands on its own later, with the quality of its launch.</SoS.LandingRitualDesc>
+	<SoS.LandingRitualDesc>Land {0} at {1}.\n\nThe better the ritual, the sooner the ship can launch again and the lower the risk of an incident. You choose the landing place after the ritual.</SoS.LandingRitualDesc>
 	<SoS.LandingRitualBegin>Land</SoS.LandingRitualBegin>
 	<SoS.LandingRitualBegun>The landing ritual has begun.</SoS.LandingRitualBegun>
 	<SoS.LandingRitualCancel>Cancel landing ritual</SoS.LandingRitualCancel>
-	<SoS.LandingRitualCancelDesc>End the landing ritual immediately. You can start it again until the ship lands.</SoS.LandingRitualCancelDesc>
+	<SoS.LandingRitualCancelDesc>Cancel the landing ritual. You can start it again until the ship lands.</SoS.LandingRitualCancelDesc>
 	<SoS.LandingRitualCancelConfirm>Are you sure you want to cancel the landing ritual?</SoS.LandingRitualCancelConfirm>
 	<SoS.LandingRitualInterrupted>The landing ritual was interrupted. The ship keeps flying and lands on its own later.</SoS.LandingRitualInterrupted>
 	
