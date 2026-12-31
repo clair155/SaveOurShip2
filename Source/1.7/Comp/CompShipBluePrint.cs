@@ -27,9 +27,8 @@ namespace SaveOurShip2
 					SpawnShipDefBlueprint(Props.shipDef, this.parent.Position, this.parent.Map, 1);
 				},
 				defaultLabel = TranslatorFormattedStringExtensions.Translate("SoS.BlueprintPlace1"),
-				defaultDesc = TranslatorFormattedStringExtensions.Translate("SoS.BlueprintPlace1Desc"),
-				icon = ContentFinder<Texture2D>.Get("Things/Building/Ship/HullPlate")
-			};
+				defaultDesc = TranslatorFormattedStringExtensions.Translate("SoS.BlueprintPlace1Desc")
+			}.WithIconOf(TerrainDefOf.Substructure);
 			Command_Action place2 = new Command_Action
 			{
 
@@ -38,9 +37,8 @@ namespace SaveOurShip2
 					SpawnShipDefBlueprint(Props.shipDef, this.parent.Position, this.parent.Map, 2);
 				},
 				defaultLabel = TranslatorFormattedStringExtensions.Translate("SoS.BlueprintPlace2"),
-				defaultDesc = TranslatorFormattedStringExtensions.Translate("SoS.BlueprintPlace2Desc"),
-				icon = ContentFinder<Texture2D>.Get("Things/Building/Ship/ShipBeamModular_east")
-			};
+				defaultDesc = TranslatorFormattedStringExtensions.Translate("SoS.BlueprintPlace2Desc")
+			}.WithIconOf(ThingDefOf.GravshipHull);
 			Command_Action place3 = new Command_Action
 			{
 
@@ -49,9 +47,8 @@ namespace SaveOurShip2
 					SpawnShipDefBlueprint(Props.shipDef, this.parent.Position, this.parent.Map, 3);
 				},
 				defaultLabel = TranslatorFormattedStringExtensions.Translate("SoS.BlueprintPlace3"),
-				defaultDesc = TranslatorFormattedStringExtensions.Translate("SoS.BlueprintPlace3Desc"),
-				icon = ContentFinder<Texture2D>.Get("Things/Building/Ship/Ship_Bridge_Mini_south")
-			};
+				defaultDesc = TranslatorFormattedStringExtensions.Translate("SoS.BlueprintPlace3Desc")
+			}.WithIconOf(EP_DefOf.VGE_CopilotConsole);
 			if (!ResearchProjectDef.Named("ShipBasics").IsFinished)
 			{
 				place1.Disable(TranslatorFormattedStringExtensions.Translate("SoS.BlueprintDisabled"));

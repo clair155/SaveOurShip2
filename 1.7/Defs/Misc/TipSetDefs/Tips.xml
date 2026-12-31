@@ -56,7 +56,7 @@
       <li TKey="SoSTipTradeShips">Occasionally you will encounter trade ships in orbit. You can attempt to pirate them, but expect bounty hunters to pursue you as your notoriety rises.</li>
       <li TKey="SoSTipResources">Useful resources are surprisingly abundant in space. You might want to launch a small ship at first, then gradually expand it.</li>
       <li TKey="SoSTipCrittersleep">Crittersleep caskets can store many small animals, such as cats or puppies. You will need to anesthetize them first.</li>
-      <li TKey="SoSTipFloors">Floors can be built atop ship hull tile. Your gold-paneled bridge will be the envy of every lesser captain.</li>
+      <li TKey="SoSTipFloors">Floors can be built atop substructure. Your gold-paneled bridge will be the envy of every lesser captain.</li>
       <li TKey="SoSTipHolodeck">The holodeck can train any skill, depending on the program your colonist selects when using it. More advanced holodecks train skills faster.</li>
       <li TKey="SoSTipCloak">The cloaking device prevents enemy ships from noticing you. It is useless once combat has already begun, however.</li>
 	  <li TKey="SoSFormgel">A modern replacement for antiquated hologram technology, formgels are swarms of mechanites which mimic biological human bodies.</li>
@@ -76,7 +76,7 @@
       <li TKey="SoSTipRecyclotron">Invented by an archotech spore, the Recyclotron is capable of taking apart nearly any object at 100% efficiency.</li>
 
       <li TKey="EclecticIsBestCatAndSoIsHitomi">The archocat was designed in the image of "Eclectic" and "Hitomi" - two early 21st-century housepets universally regarded as history's most lovable cats.</li>
-	  <li TKey="SoSGroupedBuildings">Buildings are grouped together in ship tab: docking clamps are in the same group with airlock, different engines, different ship consoles and Drone/AI cores are grouped too.</li>
+	  <li TKey="SoSGroupedBuildings">Buildings are grouped together in ship tab: different engines, reactors, shield generators, ship consoles and drone/AI cores each share one button.</li>
 	  <li TKey="SoSYurnOffEnemyRetreat">If enemy ship behavior is considered too coward for specific scenario, retreating can be disabled in SoS 2 mod options.</li>
     </tips>
   </TipSetDef>

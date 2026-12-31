@@ -20,8 +20,6 @@
 	<SoS.UpdateShipTileDesc>Update tile occupied by spaceship, so that world map tile associated with the ship is as close to current ship orbital location as possible.</SoS.UpdateShipTileDesc>
 	<SoS.AbandonHome>Abandon ship</SoS.AbandonHome>
 	<SoS.AbandonHomeDesc>Abandon your ship - any colonists on it will be lost!</SoS.AbandonHomeDesc>
-	<SoS.UpdateShipTile>Update ship tile</SoS.UpdateShipTile>
-	<SoS.UpdateShipTileDesc>date tile occupied by spaceship, so that it is close to current ship orbital location</SoS.UpdateShipTileDesc>
 	<SoS.CantAbandonHomeReason>Can't abandon ship map while there is a ship in transit.</SoS.CantAbandonHomeReason>
 	<SoS.LeaveGraveyard>Abandon wreck</SoS.LeaveGraveyard>
 	<SoS.LeaveGraveyardDesc>Leave the wreck to its fate.</SoS.LeaveGraveyardDesc>
@@ -51,6 +49,8 @@
 	<SoS.CombatEscape>Escape combat</SoS.CombatEscape>
 	<SoS.CombatEscapeDesc>Flee from battle, leaving behind anyone aboard the enemy ship</SoS.CombatEscapeDesc>
 	<SoS.CombatAbandonPawns>WARNING!\n\nFleeing the enemy ship will leave behind any of your colonists still on board!</SoS.CombatAbandonPawns>
+	<SoS.CombatAbandonPawnsAccept>Flee without them</SoS.CombatAbandonPawnsAccept>
+	<SoS.CombatAbandonPawnsCancel>Keep fighting</SoS.CombatAbandonPawnsCancel>
 	<SoS.CombatShieldBroken>Our shield has broken due to lack of heat capacity!</SoS.CombatShieldBroken>
 	<SoS.CombatShieldBrokenEnemy>Enemy shield has broken due to lack of heat capacity!</SoS.CombatShieldBrokenEnemy>
 	<SoS.CombatPodDestroyedPlayer>Your shuttle was destroyed by enemy point defense! If any crew survived, their ejector seats will take them back to your ship.</SoS.CombatPodDestroyedPlayer>
@@ -104,7 +104,7 @@
 	<SoS.SalvageStablize>Stabilize {0}</SoS.SalvageStablize>
 	<SoS.SalvageStablizeFuel>Stabilization requires {0} fuel!</SoS.SalvageStablizeFuel>
 	<SoS.SalvageStablizeDesc>Stabilize the orbit of {0}. This requires enough salvage bays and will consume fuel in your engines.</SoS.SalvageStablizeDesc>
-	<SoS.SalvageStablizeConfirm>Stabilize the orbit of {0}. This requires enough salvage bays and will consume {1} chemfuel equivalent in your engines.</SoS.SalvageStablizeConfirm>
+	<SoS.SalvageStablizeConfirm>Stabilize the orbit of {0}. This requires enough salvage bays and will consume {1} fuel in your engines.</SoS.SalvageStablizeConfirm>
 	<SoS.SalvageStablizeForever>Stabilize {0} forever</SoS.SalvageStablizeForever>
 	<SoS.SalvageStablizeForeverDesc>Stabilize the orbit of {0} for a really long time. Normally, derelicts and defeated enemy ship maps are time-limited, but for anyone wanting to build a space station or something like that, this option is provided.</SoS.SalvageStablizeForeverDesc>
 	<SoS.SalvageDisabled>Cannot salvage: in ship battle, or enemy pawns are present!</SoS.SalvageDisabled>
@@ -122,7 +122,7 @@
 	<SoS.RemoveWrecksCommand>Remove wreck</SoS.RemoveWrecksCommand>
 	<SoS.RemoveWrecksCommandDesc>Remove target wreck from this map</SoS.RemoveWrecksCommandDesc>
 	<!-- placeworkers -->
-	<SoS.PlaceOnShipHull>Must place on owned ship hull plating (floor).</SoS.PlaceOnShipHull>
+	<SoS.PlaceOnShipHull>Must be placed on the substructure of your own ship.</SoS.PlaceOnShipHull>
 	<SoS.EnginePlaceRotation>Engines must face the same way!</SoS.EnginePlaceRotation>
 	<!-- comms/trade -->
 	<SoS.TradeComms>Communicating with {0}</SoS.TradeComms>

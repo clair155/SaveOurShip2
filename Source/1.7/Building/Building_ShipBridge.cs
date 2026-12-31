@@ -1221,11 +1221,9 @@ namespace SaveOurShip2
 						}
 					}
 				},
-				// Uses single door of the standard airlock as icon
-				icon = ContentFinder<Texture2D>.Get("Things/Building/Ship/Airlock_Mover"),
 				defaultLabel = TranslatorFormattedStringExtensions.Translate("SoS.BridgeSelectOuterdoors"),
 				defaultDesc = TranslatorFormattedStringExtensions.Translate("SoS.BridgeSelectOuterdoorsDesc")
-			};
+			}.WithIconOf(EP_DefOf.Autodoor);
 			yield return selectOuterdoors;
 		}
 		//fly over the planet, the ship keeps going in the direction until it is stopped

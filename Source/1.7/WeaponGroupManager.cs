@@ -34,7 +34,7 @@ namespace SaveOurShip2
 						maxOccupiedGroup = i;
 					}
 				}
-				return maxOccupiedGroup + 2;
+				return Math.Min(maxOccupiedGroup + 2, Count);
 			}
 		}
 
