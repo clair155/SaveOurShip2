@@ -33,7 +33,7 @@ namespace SaveOurShip2
 		public HashSet<Building> Parts = new HashSet<Building>(); //shipParts only
 		public HashSet<Building> Buildings = new HashSet<Building>(); //all on ship parts, even partially
 																	  //for rebuild after battle, reset before combat, rebuild gizmo
-		public HashSet<Tuple<ThingDef, IntVec3, Rot4>> BuildingsDestroyed = new HashSet<Tuple<ThingDef, IntVec3, Rot4>>();
+		public HashSet<Tuple<ThingDef, IntVec3, Rot4>> BuildingsDestroyed = new HashSet<Tuple<ThingDef, IntVec3, Rot4>>(); //without a def: floor
 		//foam gens will try and fill this
 		public HashSet<Tuple<bool, IntVec3, int>> BuildingsToFoam = new HashSet<Tuple<bool, IntVec3, int>>();
 		public HashSet<Building> BuildingsNonRot = new HashSet<Building>();
@@ -717,11 +717,13 @@ namespace SaveOurShip2
 		public void FoamFill()
 		{
 			//td needs to start from an attached part and fill outward
-			foreach (var b in BuildingsDestroyed.Where(d => d.Item1.building.shipPart && d.Item1.Size.x == 1 && d.Item1.Size.z == 1))
+			foreach (var b in BuildingsDestroyed.Where(d => d.Item1 == null || (d.Item1.building.shipPart && d.Item1.Size.x == 1 && d.Item1.Size.z == 1)))
 			{
-				var props = b.Item1.GetCompProperties<CompProps_ShipCachePart>();
-				if ((props.Plating && ShipFloor.At(Map, b.Item2)) || (props.Plating && b.Item2.GetThingList(Map).Any(t => t.TryGetComp<CompShipCachePart>()?.Props.Plating ?? false))
-					|| (props.Hull && b.Item2.GetThingList(Map).Any(t => t.TryGetComp<CompShipCachePart>()?.Props.Hull ?? false)))
+				var props = b.Item1?.GetCompProperties<CompProps_ShipCachePart>();
+				bool plating = props == null || props.Plating;
+				bool hull = props != null && props.Hull;
+				if ((plating && ShipFloor.At(Map, b.Item2)) || (plating && b.Item2.GetThingList(Map).Any(t => t.TryGetComp<CompShipCachePart>()?.Props.Plating ?? false))
+					|| (hull && b.Item2.GetThingList(Map).Any(t => t.TryGetComp<CompShipCachePart>()?.Props.Hull ?? false)))
 				{
 					continue;
 				}
@@ -729,7 +731,7 @@ namespace SaveOurShip2
 				{
 					dist.fuelComp.ConsumeFuel(1);
 					Thing replacer;
-					if (props.Hull)
+					if (hull)
 						replacer = ThingMaker.MakeThing(ResourceBank.ThingDefOf.HullFoamWall);
 					else
 						replacer = ThingMaker.MakeThing(ResourceBank.ThingDefOf.ShipHullfoamTile);
@@ -968,8 +970,6 @@ namespace SaveOurShip2
 		}
 		public void AddToCache(Building b)
 		{
-			if (ShipFloor.IsTile(b.def)) //only for a moment, see ShipFloor.TempRoot
-				return;
 			if (Buildings.Add(b))
 			{
 				BuildingCount++;

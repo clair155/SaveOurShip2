@@ -35,8 +35,8 @@ namespace SaveOurShip2
 			else if (this.def.defName.Equals("ShipInside_PassiveCoolerArchotech"))
 				def = ResourceBank.ThingDefOf.Ship_BeamArchotech;
 			else
-				def = ResourceBank.ThingDefOf.Ship_Beam;
-			Thing thing = ThingMaker.MakeThing(def);
+				def = ThingDefOf.GravshipHull;
+			Thing thing = ThingMaker.MakeThing(def, def.MadeFromStuff ? ThingDefOf.Plasteel : null);
 			thing.SetFaction(fac);
 			if (col != Color.clear)
 				thing.SetColor(col);

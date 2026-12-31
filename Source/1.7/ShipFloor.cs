@@ -14,7 +14,7 @@ namespace SaveOurShip2
 	//Plating of mechanoids and archotechs, hull foam and wreck plating are still buildings, with their own floor on top of the substructure.
 	public static class ShipFloor
 	{
-		public const int MaxHitPoints = 300; //same as the old hull tile
+		public const int MaxHitPoints = 300; //same as the hull tile of SOS2
 
 		private static bool paused; //whoever changes the floor now takes care of the ships
 		private static HashSet<ThingDef> ownPlating; //plating that is still a building, also from other mods
@@ -26,12 +26,6 @@ namespace SaveOurShip2
 			return def != null && (def == TerrainDefOf.Substructure || def == ResourceBank.TerrainDefOf.VGE_GravshipSubscaffold || def == VGEDefOf.VGE_DamagedSubstructure || def == ResourceBank.TerrainDefOf.VGE_GravshipSubarmor);
 		}
 
-		//only ship designs, old saves and the restore tool still have them, a floor takes their place at once
-		public static bool IsTile(ThingDef def)
-		{
-			return def == ResourceBank.ThingDefOf.ShipHullTile || def == ResourceBank.ThingDefOf.ScaffoldTile;
-		}
-
 		//the floor that special parts have on top of the substructure
 		private static bool IsSpecial(TerrainDef def)
 		{
@@ -41,7 +35,7 @@ namespace SaveOurShip2
 
 		private static bool HasOwnPlating(Map map, IntVec3 c)
 		{
-			ownPlating ??= DefDatabase<ThingDef>.AllDefs.Where(d => d.GetCompProperties<CompProps_ShipCachePart>()?.Plating == true && !IsTile(d)).ToHashSet();
+			ownPlating ??= DefDatabase<ThingDef>.AllDefs.Where(d => d.GetCompProperties<CompProps_ShipCachePart>()?.Plating == true).ToHashSet();
 			List<Thing> things = map.thingGrid.ThingsListAtFast(c);
 			for (int i = 0; i < things.Count; i++)
 			{
@@ -116,19 +110,45 @@ namespace SaveOurShip2
 				map.terrainGrid.SetFoundation(c, TerrainDefOf.Substructure);
 		}
 
-		//the floor that a hull tile stands for
-		public static void Lay(Map map, IntVec3 c, ThingDef tile)
+		//plain floor, special floor without its part goes away
+		public static void Lay(Map map, IntVec3 c)
 		{
 			TerrainGrid grid = map.terrainGrid;
 			TerrainDef old = grid.FoundationAt(c);
-			TerrainDef floor = tile == ResourceBank.ThingDefOf.ScaffoldTile ? ResourceBank.TerrainDefOf.VGE_GravshipSubscaffold : TerrainDefOf.Substructure;
-			if (old != floor && old != TerrainDefOf.Substructure && (old == null || old != ResourceBank.TerrainDefOf.VGE_GravshipSubarmor))
-				SetFoundation(map, c, floor);
-			TerrainDef top = grid.TopTerrainAt(c);
-			if (grid.UnderTerrainAt(c) != null && (top == ResourceBank.TerrainDefOf.FakeFloorInsideShip || (IsSpecial(top) && !HasOwnPlating(map, c)))) //from before substructure, or from a special wall that stands here
-				grid.RemoveTopLayer(c, false);
+			if (old != TerrainDefOf.Substructure && (old == null || old != ResourceBank.TerrainDefOf.VGE_GravshipSubarmor))
+				SetFoundation(map, c, TerrainDefOf.Substructure);
+			RemoveSpecial(map, c);
 			if (!Paused)
 				Added(map, c, old);
+		}
+
+		//from before substructure, or from a special wall that stands here
+		private static void RemoveSpecial(Map map, IntVec3 c)
+		{
+			TerrainDef top = map.terrainGrid.TopTerrainAt(c);
+			if (map.terrainGrid.UnderTerrainAt(c) != null && (top == ResourceBank.TerrainDefOf.FakeFloorInsideShip || (IsSpecial(top) && !HasOwnPlating(map, c))))
+				map.terrainGrid.RemoveTopLayer(c, false);
+		}
+
+		//plain floor in place of any other floor, and of foam and wreckage
+		public static void Put(Map map, IntVec3 c)
+		{
+			TerrainDef terrain = map.terrainGrid.TerrainAt(c);
+			if (terrain.layerable && !IsFloor(terrain) && !IsSpecial(terrain) && !ShipInteriorMod2.IsHull(terrain))
+				map.terrainGrid.RemoveTopLayer(c);
+			RemoveWreckage(map, c);
+			Lay(map, c);
+		}
+
+		private static bool IsWreckage(Thing thing)
+		{
+			return thing.def == ResourceBank.ThingDefOf.ShipHullfoamTile || thing.def == ResourceBank.ThingDefOf.ShipHullTileWrecked;
+		}
+
+		private static void RemoveWreckage(Map map, IntVec3 c)
+		{
+			foreach (Thing plating in c.GetThingList(map).Where(IsWreckage).ToList())
+				plating.Destroy();
 		}
 
 		//all layers of the floor, the ship is taken care of by the caller
@@ -163,9 +183,6 @@ namespace SaveOurShip2
 		{
 			if (!At(map, c))
 				return;
-			//a hull tile that is still planned here is not needed any more
-			foreach (Thing thing in c.GetThingList(map).Where(t => (t is Blueprint || t is Frame) && t.def.entityDefToBuild is ThingDef def && IsTile(def)).ToList())
-				thing.Destroy(DestroyMode.Cancel);
 			map.GetComponent<ShipFloorComp>()?.Repair(c, map.terrainGrid.FoundationAt(c));
 			ShipMapComp mapComp = map.GetComponent<ShipMapComp>();
 			if (mapComp == null)
@@ -249,15 +266,19 @@ namespace SaveOurShip2
 			CompShipCachePart.CellsLeaveShip(mapComp, ship, new List<IntVec3> { c }, buildings, destroyed ? DestroyMode.KillFinalize : DestroyMode.Deconstruct);
 		}
 
-		//plans a floor that was shot away
+		//plans a floor. It is not only for grav engines, so their range does not matter here
 		public static void PlaceBlueprint(Map map, IntVec3 c)
 		{
-			if (At(map, c) || c.GetThingList(map).Any(t => t.def.entityDefToBuild == TerrainDefOf.Substructure || (t.def.entityDefToBuild is ThingDef def && IsTile(def))))
-				return;
-			if (c.GetThingList(map).Any(t => t.def == ResourceBank.ThingDefOf.ShipHullfoamTile || t.def == ResourceBank.ThingDefOf.ShipHullTileWrecked)) //takes the place of a building
-				GenConstruct.PlaceBlueprintForBuild(ResourceBank.ThingDefOf.ShipHullTile, c, map, Rot4.North, Faction.OfPlayer, null);
-			else if (map.terrainGrid.FoundationAt(c) == null)
+			if (!At(map, c) && !c.GetThingList(map).Any(t => t.def.entityDefToBuild == TerrainDefOf.Substructure) && (map.terrainGrid.FoundationAt(c) == null || IsSpecial(map.terrainGrid.TopTerrainAt(c))))
 				GenConstruct.PlaceBlueprintForBuild(TerrainDefOf.Substructure, c, map, Rot4.North, Faction.OfPlayer, null);
+		}
+
+		public static void Restore(Map map, IntVec3 c)
+		{
+			if (DebugSettings.godMode)
+				Put(map, c);
+			else
+				PlaceBlueprint(map, c);
 		}
 
 		//same as for a building
@@ -273,49 +294,6 @@ namespace SaveOurShip2
 				map.terrainGrid.Notify_FoundationDestroyed(c);
 		}
 
-		//hull tiles of old saves and of moved wrecks
-		public static void ConvertTiles(Map map)
-		{
-			List<Thing> tiles = map.listerThings.ThingsOfDef(ResourceBank.ThingDefOf.ShipHullTile);
-			List<Thing> scaffoldTiles = map.listerThings.ThingsOfDef(ResourceBank.ThingDefOf.ScaffoldTile);
-			int count = tiles.Count + scaffoldTiles.Count;
-			if (count == 0)
-				return;
-			foreach (Thing tile in tiles.Concat(scaffoldTiles).ToList())
-				Convert(tile);
-			Log.Message("SOS2: ".Colorize(Color.cyan) + map + " Hull tiles replaced by substructure: " + count);
-		}
-
-		public static void Convert(Thing tile)
-		{
-			Map map = tile.Map;
-			IntVec3 c = tile.Position;
-			int lost = tile.MaxHitPoints - tile.HitPoints;
-			tile.Destroy(DestroyMode.Vanish);
-			if (GravshipPlacementUtility.placingGravship) //of a ship that was in flight in an old save, it has its own floor
-				return;
-			Lay(map, c, tile.def);
-			if (lost > 0 && At(map, c))
-				map.GetComponent<ShipFloorComp>()?.Damage(c, Math.Min(lost, MaxHitPoints - 1));
-		}
-
-		//some old code needs a building to find a ship. This one goes away with the next tick
-		public static Building TempRoot(SpaceShipCache ship)
-		{
-			if (ship.Floor.Count == 0)
-				return null;
-			bool moving = ShipInteriorMod2.MoveShipFlag;
-			ShipInteriorMod2.MoveShipFlag = true;
-			try
-			{
-				return (Building)GenSpawn.Spawn(ResourceBank.ThingDefOf.ShipHullTile, ship.Floor.First(), ship.Map);
-			}
-			finally
-			{
-				ShipInteriorMod2.MoveShipFlag = moving;
-			}
-		}
-
 		//a cell of a random part of a ship. Plain floor counts like a building, a wall is one part together with its floor and the conduits in it
 		public static IntVec3 RandomTarget(ShipMapComp mapComp, List<Building> buildings)
 		{
@@ -324,15 +302,16 @@ namespace SaveOurShip2
 			return targets.Any() ? targets.RandomElement() : mapComp.map.Center;
 		}
 
-		//hull tiles are spawned by ship designs, the restore tool and old blueprints
-		[HarmonyPatch(typeof(Building), "SpawnSetup")]
-		public static class TileBecomesFloor
+		//a new floor takes the place of foam and wreckage
+		[HarmonyPatch(typeof(Frame), "CompleteConstruction")]
+		public static class FloorTakesPlace
 		{
-			[HarmonyPriority(Priority.Last)]
-			public static void Postfix(Building __instance, bool respawningAfterLoad)
+			public static void Prefix(Frame __instance)
 			{
-				if (IsTile(__instance.def) && !respawningAfterLoad && __instance.Spawned && !ShipInteriorMod2.MovingWithoutGravship)
-					Convert(__instance);
+				if (__instance.def.entityDefToBuild != TerrainDefOf.Substructure)
+					return;
+				RemoveWreckage(__instance.Map, __instance.Position);
+				RemoveSpecial(__instance.Map, __instance.Position);
 			}
 		}
 
@@ -424,7 +403,7 @@ namespace SaveOurShip2
 			BuildingCount--;
 			Mass -= platingWeightMultiplier;
 			if (destroyed && !IsWreck && mapComp.ShipMapState == ShipMapState.inCombat)
-				BuildingsDestroyed.Add(new Tuple<ThingDef, IntVec3, Rot4>(ResourceBank.ThingDefOf.ShipHullTile, cell, Rot4.North));
+				BuildingsDestroyed.Add(new Tuple<ThingDef, IntVec3, Rot4>(null, cell, Rot4.North));
 			RelinkFacilities();
 		}
 
@@ -507,8 +486,6 @@ namespace SaveOurShip2
 		public override void MapComponentTick()
 		{
 			base.MapComponentTick();
-			if (!ShipInteriorMod2.MoveShipFlag) //a temporary one can be left, see TempRoot
-				ShipFloor.ConvertTiles(map);
 			if (damage.Count == 0 || Find.TickManager.TicksGame % HealInterval != 0 || map.GetComponent<ShipMapComp>()?.ShipMapState == ShipMapState.inCombat)
 				return;
 			foreach (IntVec3 cell in damage.Keys.ToList())

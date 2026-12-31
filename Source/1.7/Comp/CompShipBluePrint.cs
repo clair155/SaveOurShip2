@@ -67,6 +67,11 @@ namespace SaveOurShip2
 			//get area
 			HashSet<IntVec3> Area = new HashSet<IntVec3>();
 			HashSet<IntVec3> Plating = new HashSet<IntVec3>();
+			foreach (IntVec3 c in ShipDesignParts.FloorOf(shipDef))
+			{
+				Area.Add(pos + c + new IntVec3(1, 0, 1));
+				Plating.Add(pos + c + new IntVec3(1, 0, 1));
+			}
 			foreach (ShipShape shape in ShipDesignParts.For(shipDef).Where(s => DefDatabase<ThingDef>.GetNamedSilentFail(s.shapeOrDef) != null))
 			{
 				ThingDef def = ThingDef.Named(shape.shapeOrDef);
@@ -124,6 +129,11 @@ namespace SaveOurShip2
 				}
 			}
 			//place
+			if (tier == 1)
+			{
+				foreach (IntVec3 v in Plating)
+					ShipFloor.PlaceBlueprint(map, v);
+			}
 			foreach (ShipShape shape in ShipDesignParts.For(shipDef).Where(s => DefDatabase<ThingDef>.GetNamedSilentFail(s.shapeOrDef) != null))
 			{
 				ThingDef def = ThingDef.Named(shape.shapeOrDef);
@@ -151,8 +161,7 @@ namespace SaveOurShip2
 					{
 						foreach (IntVec3 cell in GenAdj.OccupiedRect(v, shape.rot, def.size))
 						{
-							if (GenConstruct.CanPlaceBlueprintAt(ResourceBank.ThingDefOf.ShipHullTile, cell, Rot4.North, map))
-								GenConstruct.PlaceBlueprintForBuild(ResourceBank.ThingDefOf.ShipHullTile, cell, map, Rot4.North, Faction.OfPlayer, null);
+							ShipFloor.PlaceBlueprint(map, cell);
 						}
 					}
 					else if (GenConstruct.CanPlaceBlueprintAt(def, v, shape.rot, map))

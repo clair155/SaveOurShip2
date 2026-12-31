@@ -56,7 +56,7 @@ namespace SaveOurShip2
 			}
 			Thing thing;
 			if(rp.disableSinglePawn==true)
-				thing = ThingMaker.MakeThing(ThingDef.Named("Ship_Beam"));
+				thing = ThingMaker.MakeThing(ThingDefOf.GravshipHull, ThingDefOf.Plasteel);
 			else
 				thing = ThingMaker.MakeThing(ThingDef.Named("Ship_Beam_Wrecked"));
 			thing.SetFaction(rp.faction, null);

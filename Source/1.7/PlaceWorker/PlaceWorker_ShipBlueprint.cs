@@ -74,7 +74,7 @@ namespace SaveOurShip2
 		}
 		public List<IntVec3> GenerateBlueprintSketch(ShipDef shipDef)
 		{
-			HashSet<IntVec3> positions = new HashSet<IntVec3>();
+			HashSet<IntVec3> positions = ShipDesignParts.FloorOf(shipDef).ToHashSet();
 			foreach (ShipShape shape in ShipDesignParts.For(shipDef))
 			{
 				if (DefDatabase<ThingDef>.GetNamedSilentFail(shape.shapeOrDef) != null)

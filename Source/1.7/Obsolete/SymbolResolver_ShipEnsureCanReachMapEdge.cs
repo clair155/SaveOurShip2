@@ -120,7 +120,7 @@ namespace SaveOurShip2
 
 		private bool IsWallOrRock(Building b)
 		{
-			return b != null && (b.def == ThingDefOf.Wall || b.def.building.isNaturalRock || b.def == ThingDefOf.Ship_Beam || b.def == ResourceBank.ThingDefOf.Ship_Beam_Wrecked);
+			return b != null && (b.def == ThingDefOf.Wall || b.def.building.isNaturalRock || b.def == ThingDefOf.GravshipHull || b.def == ResourceBank.ThingDefOf.Ship_Beam_Wrecked);
 		}
 	}
 }

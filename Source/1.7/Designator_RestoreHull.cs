@@ -79,25 +79,13 @@ namespace SaveOurShip2
 				{
 					if (thing.def == ResourceBank.ThingDefOf.ShipHullTileWrecked || thing.def == ResourceBank.ThingDefOf.ShipHullfoamTile)
 					{
-						ReplaceWithBlueprint(thing, ResourceBank.ThingDefOf.ShipHullTile);
+						ShipFloor.Restore(Map, c);
+						FleckMaker.ThrowMetaPuffs(CellRect.SingleCell(c), Map);
 						replaced = true;
 						break;
 					}
 				}
 			}
-		}
-
-		void ReplaceWithBlueprint(Thing t, ThingDef replacer)
-        {
-			if(DebugSettings.godMode)
-            {
-				Thing replacement = ThingMaker.MakeThing(replacer);
-				replacement.SetFactionDirect(Faction.OfPlayer);
-				replacement = GenSpawn.Spawn(replacement, t.Position, Map);
-            }
-			else
-				GenConstruct.PlaceBlueprintForBuild(replacer, t.Position, Map, Rot4.North, Faction.OfPlayer, null);
-			FleckMaker.ThrowMetaPuffs(GenAdj.OccupiedRect(t.Position, Rot4.North, replacer.Size), base.Map);
 		}
     }
 }

@@ -114,7 +114,7 @@ namespace SaveOurShip2
 						replacement.TryGetComp<CompTempControl>().TargetTemperature = tempComp.TargetTemperature;
                         ((Building_ShipVent)replacement).heatWithPower = ((Building_ShipVent)t).heatWithPower;
 					}
-					if (t.def.defName == "ShipAirlock" || t.def.defName == "ShipAirlockMech" || t.def == EP_DefOf.Autodoor) //maintain "hold open"
+					if (t.def.defName == "ShipAirlockMech" || t.def == EP_DefOf.Autodoor) //maintain "hold open"
 					{
 						((Building_ShipAirlock)replacement).holdOpenInt = ((Building_ShipAirlock)t).holdOpenInt;
 						bool forbidden = ((Building_ShipAirlock)t).GetComp<CompForbiddable>()?.Forbidden ?? false;

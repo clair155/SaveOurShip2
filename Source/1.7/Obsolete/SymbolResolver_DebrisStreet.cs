@@ -130,7 +130,7 @@ namespace SaveOurShip2
 				return false;
 			}
 			Building edifice = c.GetEdifice(map);
-			return (edifice != null && (edifice.def == ThingDefOf.Ship_Beam || edifice.def == ResourceBank.ThingDefOf.Ship_Beam_Wrecked)) || c.GetThingList(map).Any(t => t.def == ResourceBank.ThingDefOf.ShipHullTile || t.def == ResourceBank.ThingDefOf.ShipHullTileWrecked || t.def==ThingDefOf.ChunkSlagSteel) || c.GetDoor(map) != null;
+			return (edifice != null && (edifice.def == ThingDefOf.GravshipHull || edifice.def == ResourceBank.ThingDefOf.Ship_Beam_Wrecked)) || ShipFloor.At(map, c) || c.GetThingList(map).Any(t => t.def == ResourceBank.ThingDefOf.ShipHullTileWrecked || t.def==ThingDefOf.ChunkSlagSteel) || c.GetDoor(map) != null;
 		}
 	}
 }

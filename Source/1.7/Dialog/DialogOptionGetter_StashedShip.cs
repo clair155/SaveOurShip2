@@ -68,7 +68,7 @@ namespace SaveOurShip2
 				}
 				DiaOption unavailableOption;
 				// Base cost by curve
-				float silverCost = valueFromShapeCount.Evaluate(ship.parts.Count);
+				float silverCost = valueFromShapeCount.Evaluate(ShipDesignParts.SizeOf(ship));
 				// Multiple by squared trade price disadvantage, as base game doesn't
 				// have special multipler for the cost of transition from oene part/chapter of the game to another
 				float difficultyMultiplier = (1f + Find.Storyteller.difficulty.tradePriceFactorLoss) * (1f + Find.Storyteller.difficulty.tradePriceFactorLoss);

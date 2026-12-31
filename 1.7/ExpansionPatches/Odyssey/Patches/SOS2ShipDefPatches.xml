@@ -29,7 +29,7 @@
                     <li>
                         <key>@</key>
                         <value>
-                            <shapeOrDef>ShipHullTile</shapeOrDef>
+                            <shapeOrDef>Substructure</shapeOrDef>
                         </value>
                     </li>
                     <li>

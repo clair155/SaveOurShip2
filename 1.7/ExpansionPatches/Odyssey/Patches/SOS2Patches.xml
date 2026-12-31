@@ -127,13 +127,6 @@
     </Operation>
 
     <Operation Class="PatchOperationReplace">
-        <xpath>Defs/ThingDef[defName="ShipHullTile"]/uiIconPath</xpath>
-        <value>
-            <uiIconPath>UI/MenuIcons/Substructure_MenuIcon</uiIconPath>
-        </value>
-    </Operation>
-
-    <Operation Class="PatchOperationReplace">
         <xpath>Defs/ThingDef[defName="ShipHeatsink"]/graphicData/texPath</xpath>
         <value>
             <texPath>Things/Structures/Heatsinks/Heatsink</texPath>
@@ -902,68 +895,6 @@
         <operations>
 
             <li Class="PatchOperationAdd">
-                <xpath>Defs</xpath>
-                <value>
-                    <ThingDef ParentName="BuildingBase">
-                        <defName>ScaffoldTile</defName>
-                        <label>scaffold hull plating</label>
-                        <designatorDropdown>Ship_Hulls</designatorDropdown>
-                        <drawerType>MapMeshOnly</drawerType>
-                        <tickerType>Never</tickerType>
-                        <category>Building</category>
-                        <graphicData>
-                            <texPath>Things/Building/Ship/HullPlateTransparent</texPath>
-                            <graphicClass>Graphic_Single</graphicClass>
-                        </graphicData>
-                        <seeThroughFog>true</seeThroughFog>
-                        <uiIconPath>UI/MenuIcons/Subscaffold_MenuIcon</uiIconPath>
-                        <building>
-                            <ai_chillDestination>false</ai_chillDestination>
-                            <isInert>true</isInert>
-                            <isEdifice>false</isEdifice>
-                            <shipPart>true</shipPart>
-                            <blueprintGraphicData>
-                                <texPath>Things/Building/Ship/HullPlate</texPath>
-                            </blueprintGraphicData>
-                        </building>
-                        <coversFloor>false</coversFloor>
-                        <altitudeLayer>LowPlant</altitudeLayer>
-                        <passability>Standable</passability>
-                        <drawStyleCategory>Foundations</drawStyleCategory>
-                        <statBases>
-                            <MaxHitPoints>300</MaxHitPoints>
-                            <WorkToBuild>720</WorkToBuild>
-                            <Flammability>0.0</Flammability>
-                            <Beauty>1</Beauty>
-                        </statBases>
-                        <description>Spaceworthy hull plating. Designates this tile (and any objects built on it) as part of a ship. Must be placed inside an outer hull.</description>
-                        <costList>
-                            <GravlitePanel>1</GravlitePanel>
-                        </costList>
-                        <comps>
-                            <li Class="SaveOurShip2.CompProps_ShipCachePart">
-                                <isPlating>true</isPlating>
-                                <roof>true</roof>
-                            </li>
-                        </comps>
-                        <placeWorkers>
-                            <li>SaveOurShip2.PlaceWorker_ShipPlating</li>
-                        </placeWorkers>
-                        <rotatable>false</rotatable>
-                        <selectable>false</selectable>
-                        <neverMultiSelect>true</neverMultiSelect>
-                        <soundImpactDefault>BulletImpact_Metal</soundImpactDefault>
-                        <terrainAffordanceNeeded IsNull="True" />
-                        <constructEffect>ConstructMetal</constructEffect>
-                        <designationHotKey>Misc1</designationHotKey>
-                        <fillPercent>0.0</fillPercent>
-                        <leaveResourcesWhenKilled>false</leaveResourcesWhenKilled>
-                        <resourcesFractionWhenDeconstructed>1</resourcesFractionWhenDeconstructed>
-                    </ThingDef>
-                </value>
-            </li>
-
-            <li Class="PatchOperationAdd">
                 <xpath>Defs/TerrainDef[defName="Substructure" or defName="VGE_GravshipSubscaffold" or defName="VGE_GravshipSubarmor"]/tags</xpath>
                 <value>
                     <li>Ship</li>
@@ -1195,16 +1126,16 @@
                 </value>
             </li>
 
-            <!-- ships are built from substructure, gravship hull and thrusters. The old parts are not in the menu, but still have blueprints for "restore hull", "rebuild" and the ship blueprint items -->
+            <!-- ships are built from substructure, gravship hull and thrusters. The parts of SOS2 with the same job are not in the menu, but still have blueprints for "rebuild" and the ship blueprint items. Ship_Beam is the unused one of the game -->
             <li Class="PatchOperationAdd">
-                <xpath>Defs/ThingDef[defName="ShipAirlockBeam" or defName="ShipPilotSeatMini" or defName="ShipHullTile" or defName="ShipHullTileArchotech" or defName="ShipCapacitorSmall" or defName="ShipCapacitor" or defName="ShipInside_PassiveVent" or defName="ShipInside_PassiveVentArchotech" or defName="Ship_Beam_Unpowered" or defName="Ship_BeamArchotech_Unpowered" or defName="Ship_Beam" or defName="Ship_BeamArchotech" or @Name="ShipCorner" or @Name="ShipCornerArchotech" or defName="ShipInside_SolarGenerator" or defName="ShipInside_SolarGeneratorArchotech" or defName="ShipAirlock" or defName="ShipAirlockArchotech" or defName="Ship_Engine_Small" or defName="Ship_Engine"]</xpath>
+                <xpath>Defs/ThingDef[defName="ShipPilotSeatMini" or defName="ShipHullTileArchotech" or defName="ShipCapacitorSmall" or defName="ShipCapacitor" or defName="ShipInside_PassiveVent" or defName="ShipInside_PassiveVentArchotech" or defName="Ship_BeamArchotech_Unpowered" or defName="Ship_Beam" or defName="Ship_BeamArchotech" or @Name="ShipCornerArchotech" or defName="ShipInside_SolarGenerator" or defName="ShipInside_SolarGeneratorArchotech" or defName="ShipAirlockArchotech" or defName="Ship_Engine_Small" or defName="Ship_Engine"]</xpath>
                 <value>
                     <canGenerateDefaultDesignator>false</canGenerateDefaultDesignator>
                 </value>
             </li>
 
             <li Class="PatchOperationReplace">
-                <xpath>Defs/ThingDef[defName="VGE_FlightComputer" or defName="VGE_GravshipBlackBox" or defName="VGE_GravtechConsole" or defName="ShipAirlockBeam" or defName="ShipPilotSeatMini" or defName="ShipHullTile" or defName="ShipHullTileMech" or defName="ShipHullTileArchotech" or defName="ShipCapacitorSmall" or defName="ShipCapacitor" or defName="ShipInside_PassiveVent" or defName="ShipInside_PassiveVentMechanoid" or defName="ShipInside_PassiveVentArchotech" or defName="Ship_Beam_Unpowered" or defName="Ship_BeamMech_Unpowered" or defName="Ship_BeamArchotech_Unpowered" or defName="Ship_Beam" or defName="Ship_BeamMech" or defName="Ship_BeamArchotech" or @Name="ShipCorner" or @Name="ShipCornerMech" or @Name="ShipCornerArchotech" or defName="ShipInside_SolarGenerator" or defName="ShipInside_SolarGeneratorMech" or defName="ShipInside_SolarGeneratorArchotech" or defName="VGE_GravtechConsole" or defName="VGE_EngineeringConsole" or @Name="VGE_GravshipArtilleryBase" or defName="VGE_TargetingTerminal" or defName="VGE_PointDefenseTurret" or defName="VGE_AmmoBox_GaussShell" or defName="VGE_OperatorSubpersonaCore" or defName="ShipAirlock" or defName="ShipAirlockArchotech"]/researchPrerequisites</xpath>
+                <xpath>Defs/ThingDef[defName="VGE_FlightComputer" or defName="VGE_GravshipBlackBox" or defName="VGE_GravtechConsole" or defName="ShipPilotSeatMini" or defName="ShipHullTileMech" or defName="ShipHullTileArchotech" or defName="ShipCapacitorSmall" or defName="ShipCapacitor" or defName="ShipInside_PassiveVent" or defName="ShipInside_PassiveVentMechanoid" or defName="ShipInside_PassiveVentArchotech" or defName="Ship_BeamMech_Unpowered" or defName="Ship_BeamArchotech_Unpowered" or defName="Ship_Beam" or defName="Ship_BeamMech" or defName="Ship_BeamArchotech" or @Name="ShipCornerMech" or @Name="ShipCornerArchotech" or defName="ShipInside_SolarGenerator" or defName="ShipInside_SolarGeneratorMech" or defName="ShipInside_SolarGeneratorArchotech" or defName="VGE_GravtechConsole" or defName="VGE_EngineeringConsole" or @Name="VGE_GravshipArtilleryBase" or defName="VGE_TargetingTerminal" or defName="VGE_PointDefenseTurret" or defName="VGE_AmmoBox_GaussShell" or defName="VGE_OperatorSubpersonaCore" or defName="ShipAirlockArchotech"]/researchPrerequisites</xpath>
                 <value>
                     <researchPrerequisites Inherit="False"/>
                 </value>
@@ -1244,35 +1175,6 @@
                 <value>
                     <tab>ResearchTabShip</tab>
                 </value>
-            </li> -->
-
-            <!-- <li Class="PatchOperationReplace">
-                <xpath>/Defs/ThingDef[defName="ShipHullTile"]/designationCategory</xpath>
-                <value>
-                    <designationCategory>VGE_Platform</designationCategory>
-                </value>
-            </li> -->
-
-            <li Class="PatchOperationAdd">
-                <xpath>/Defs/ThingDef[defName="ShipHullTile"]</xpath>
-                <value>
-                    <uiOrder>1000</uiOrder>
-                    <resourcesFractionWhenDeconstructed>1</resourcesFractionWhenDeconstructed>
-                </value>
-            </li>
-
-            <li Class="PatchOperationReplace">
-                <xpath>/Defs/ThingDef[defName="ShipHullTile"]/costList</xpath>
-                <value>
-                    <costList>
-                        <GravlitePanel>1</GravlitePanel>
-                        <Steel>4</Steel>
-                    </costList>
-                </value>
-            </li>
-
-            <!-- <li Class="PatchOperationRemove">
-                <xpath>Defs/ThingDef[defName="ShipHullTile"]/designatorDropdown</xpath>
             </li> -->
 
             <!-- BasicGravtech -->

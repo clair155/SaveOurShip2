@@ -883,7 +883,7 @@ namespace SaveOurShip2
 								{
 									foreach (var bp in Ship.BuildingsDestroyed)
 									{
-										if (ShipFloor.IsTile(bp.Item1))
+										if (bp.Item1 == null)
 										{
 											ShipFloor.PlaceBlueprint(Map, bp.Item2);
 											continue;

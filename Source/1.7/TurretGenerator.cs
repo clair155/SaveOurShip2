@@ -30,8 +30,7 @@ namespace SaveOurShip2
 			List<IntVec3> adjacent = GenAdj.CellsAdjacentCardinal(airlock).ToList();
 			foreach (IntVec3 tile in adjacent)
 			{
-				Thing clamp = map.GetThingOfDefAt(tile, ResourceBank.ThingDefOf.ShipAirlockBeam);
-				if (clamp != null || ShipDesignParts.HasClamp(map, tile))
+				if (ShipDesignParts.HasClamp(map, tile))
 				{
 					rootTiles.Add(tile);
 				}
@@ -161,7 +160,6 @@ namespace SaveOurShip2
 		{
 			return ConatinsAny(tile, new List<ThingDef>()
 			{
-				ResourceBank.ThingDefOf.ShipAirlock,
 				ResourceBank.ThingDefOf.ShipAirlockArchotech,
 				ResourceBank.ThingDefOf.ShipAirlockMech,
 				EP_DefOf.Autodoor,

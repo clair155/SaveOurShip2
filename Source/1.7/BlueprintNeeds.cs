@@ -32,7 +32,7 @@ namespace SaveOurShip2
 			List<ResearchProjectDef>[] research = { new List<ResearchProjectDef>(), new List<ResearchProjectDef>(), new List<ResearchProjectDef>() };
 			HashSet<IntVec3> floor = new HashSet<IntVec3>();
 
-			void Add(ThingDef def, ThingDef stuff, int stage)
+			void Add(BuildableDef def, ThingDef stuff, int stage)
 			{
 				foreach (ThingDefCountClass cost in def.CostList ?? Enumerable.Empty<ThingDefCountClass>()) //CostListAdjusted needs a running game
 					resources[cost.thingDef] = resources.TryGetValue(cost.thingDef) + cost.count;
@@ -45,6 +45,14 @@ namespace SaveOurShip2
 				}
 			}
 
+			void AddFloor(IntVec3 c)
+			{
+				if (floor.Add(c))
+					Add(TerrainDefOf.Substructure, null, 0);
+			}
+
+			foreach (IntVec3 c in ShipDesignParts.FloorOf(design))
+				AddFloor(c);
 			List<Pair<ShipShape, ThingDef>> parts = new List<Pair<ShipShape, ThingDef>>();
 			foreach (ShipShape shape in ShipDesignParts.For(design).Append(design.core))
 			{
@@ -76,8 +84,7 @@ namespace SaveOurShip2
 				{
 					foreach (IntVec3 c in GenAdj.OccupiedRect(new IntVec3(shape.x, 0, shape.z), shape.rot, def.size))
 					{
-						if (floor.Add(c))
-							Add(ResourceBank.ThingDefOf.ShipHullTile, null, 0);
+						AddFloor(c);
 					}
 				}
 				Add(def, !def.MadeFromStuff ? null : shape.stuff != null ? ThingDef.Named(shape.stuff) : GenStuff.DefaultStuffFor(def), def.building.shipPart && comp != null ? 1 : 2);

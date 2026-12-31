@@ -89,8 +89,6 @@ namespace SaveOurShip2
 			public static ThingDef ShipArchotechPillarB;
 			public static ThingDef ShipArchotechPillarC;
 			public static ThingDef ShipArchotechPillarD;
-            public static ThingDef Ship_Beam;
-            public static ThingDef Ship_Beam_Unpowered;
             public static ThingDef Ship_Beam_Wrecked;
 			public static ThingDef Ship_BeamMech;
 			public static ThingDef Ship_BeamMech_Unpowered;
@@ -99,16 +97,11 @@ namespace SaveOurShip2
 			public static ThingDef HullFoamWall;
 			public static ThingDef ShipAirlockWrecked;
 			public static ThingDef ShipHullTileWrecked;
-			public static ThingDef ShipHullTile;
-			[MayRequire("vanillaexpanded.gravship")]
-			public static ThingDef ScaffoldTile;
 			public static ThingDef ShipHullTileMech;
 			public static ThingDef ShipHullTileArchotech;
 			public static ThingDef ShipHullfoamTile;
-			public static ThingDef ShipAirlock;
 			public static ThingDef ShipAirlockArchotech;
 			public static ThingDef ShipAirlockMech;
-			public static ThingDef ShipAirlockBeam;
 			public static ThingDef WallShipAirlockBeam;
 			public static ThingDef ShipAirlockBeamWall;
 			public static ThingDef ShipAirlockBeamWallInert;
@@ -160,12 +153,6 @@ namespace SaveOurShip2
 			public static ThingDef ShipHardpointSmall;
 
 			//Corners
-			public static ThingDef Ship_Corner_OneOne;
-			public static ThingDef Ship_Corner_OneOneFlip;
-			public static ThingDef Ship_Corner_OneTwo;
-			public static ThingDef Ship_Corner_OneTwoFlip;
-			public static ThingDef Ship_Corner_OneThree;
-			public static ThingDef Ship_Corner_OneThreeFlip;
 			public static ThingDef Ship_Corner_OneOne_Mech;
 			public static ThingDef Ship_Corner_OneOne_MechFlip;
 			public static ThingDef Ship_Corner_OneTwo_Mech;
@@ -424,14 +411,13 @@ namespace SaveOurShip2
 		// Used for fast leavings, other types of plating in submods can be expensive and can leave something behind.
 		public static bool IsNonModdedPlating(ThingDef def)
 		{
-			return def == ThingDefOf.ShipHullTile || def == ThingDefOf.ShipHullTileMech ||
+			return def == ThingDefOf.ShipHullTileMech ||
 				def == ThingDefOf.ShipHullTileArchotech || def == ThingDefOf.ShipHullTileWrecked;
 		}
 
 		public static bool IsNonModdedHull(ThingDef def)
 		{
-			return def == ThingDefOf.Ship_Beam || def == ThingDefOf.Ship_Beam_Unpowered ||
-				def == ThingDefOf.Ship_BeamMech || def == ThingDefOf.Ship_BeamMech_Unpowered ||
+			return def == ThingDefOf.Ship_BeamMech || def == ThingDefOf.Ship_BeamMech_Unpowered ||
 				def == ThingDefOf.Ship_BeamArchotech || def == ThingDefOf.Ship_BeamArchotech_Unpowered ||
 				def == ThingDefOf.Ship_Beam_Wrecked;
 		}
@@ -467,8 +453,6 @@ namespace SaveOurShip2
 		}
 
 		public static readonly List<ThingDef> HullDefs = new List<ThingDef>() {
-				ThingDefOf.Ship_Beam,
-				ThingDefOf.Ship_Beam_Unpowered,
 				ThingDefOf.Ship_BeamMech,
 				ThingDefOf.Ship_BeamMech_Unpowered,
 				ThingDefOf.Ship_BeamArchotech,
@@ -479,12 +463,6 @@ namespace SaveOurShip2
 
 		public static readonly List<ThingDef> CornerDefs = new List<ThingDef>()
 		{
-			ThingDefOf.Ship_Corner_OneOne,
-			ThingDefOf.Ship_Corner_OneOneFlip,
-			ThingDefOf.Ship_Corner_OneTwo,
-			ThingDefOf.Ship_Corner_OneTwoFlip,
-			ThingDefOf.Ship_Corner_OneThree,
-			ThingDefOf.Ship_Corner_OneThreeFlip,
 			ThingDefOf.Ship_Corner_OneOne_Mech,
 			ThingDefOf.Ship_Corner_OneOne_MechFlip,
 			ThingDefOf.Ship_Corner_OneTwo_Mech,
@@ -503,9 +481,7 @@ namespace SaveOurShip2
 		public static readonly List<ThingDef> AutoPaintableBuildingDefs = new List<ThingDef>
 		{
 			// ResourceBank.ThingDefOf
-			ResourceBank.ThingDefOf.ShipAirlock,
 			EP_DefOf.Autodoor,
-			ResourceBank.ThingDefOf.ShipAirlockBeam,
 			ResourceBank.ThingDefOf.ShipInside_SolarGenerator,
 			ResourceBank.ThingDefOf.Ship_Engine,
 			ResourceBank.ThingDefOf.Ship_Engine_Interplanetary,

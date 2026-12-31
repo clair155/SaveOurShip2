@@ -4698,11 +4698,11 @@ namespace SaveOurShip2
 				actualDef = frame.BuildDef;
 			else
 				actualDef = constructible.def;
-			if (actualDef == ResourceBank.ThingDefOf.ShipHullTile)
+			if (actualDef == TerrainDefOf.Substructure && (t.def == ResourceBank.ThingDefOf.ShipHullTileWrecked || t.def == ResourceBank.ThingDefOf.ShipHullfoamTile))
 				__result = false;
-			else if ((actualDef == ResourceBank.ThingDefOf.Ship_Beam || actualDef == ThingDefOf.GravshipHull) && (t.def == ResourceBank.ThingDefOf.Ship_Beam_Wrecked || t.def == ResourceBank.ThingDefOf.HullFoamWall))
+			else if (actualDef == ThingDefOf.GravshipHull && (t.def == ResourceBank.ThingDefOf.Ship_Beam_Wrecked || t.def == ResourceBank.ThingDefOf.HullFoamWall))
 				__result = false;
-			else if ((actualDef == ResourceBank.ThingDefOf.ShipAirlock || actualDef == EP_DefOf.Autodoor) && t.def == ResourceBank.ThingDefOf.ShipAirlockWrecked)
+			else if (actualDef == EP_DefOf.Autodoor && t.def == ResourceBank.ThingDefOf.ShipAirlockWrecked)
 				__result = false;
 		}
 	}

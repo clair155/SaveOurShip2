@@ -596,7 +596,6 @@ namespace SaveOurShip2
 		public override void FinalizeInit() //after spawn cache all ships
 		{
 			base.FinalizeInit();
-			ShipFloor.ConvertTiles(map);
 			RecacheFromRoots();
 			if (ShipMapState == ShipMapState.inTransit && mapParent != null && mapParent.spacePos == Vector3.zero)
 				ResumeOldTransit();
@@ -2939,9 +2938,9 @@ namespace SaveOurShip2
 			//ship.AreaDestroyed.Clear();
 			if (core == null)
 			{
-				core = ShipsOnMap[shipIndex].Parts.FirstOrDefault() ?? ShipFloor.TempRoot(ship);
+				core = ShipsOnMap[shipIndex].Parts.FirstOrDefault();
 			}
-			if (core != null)
+			if (core != null || ship.Floor.Count > 0)
 			{
 				Log.Warning("SOS2: ".Colorize(Color.cyan) + map + " Ship ".Colorize(Color.green) + shipIndex + " Removing with: " + core);
 				if (ShipGraveyard == null)
@@ -2980,7 +2979,7 @@ namespace SaveOurShip2
 				}
 				try
 				{
-					ShipInteriorMod2.MoveShip(core, ShipGraveyard, IntVec3.Zero, null, 0);
+					ShipInteriorMod2.MoveShip(core, ShipGraveyard, IntVec3.Zero, null, 0, onlyFloor: ship);
 				}
 				finally
 				{

@@ -42,7 +42,7 @@ namespace SaveOurShip2
 						}
 						SpaceShipCache.ConsumeFuel(engines, fuelPaidByTarget);
 					}
-					ShipInteriorMod2.MoveShip(shipRoot ?? ShipFloor.TempRoot(wreck), targetMap, InstallBlueprintUtility.ExistingBlueprintFor(this).Position - bottomLeftPos, fac, shipRotNum, includeRock);
+					ShipInteriorMod2.MoveShip(shipRoot, targetMap, InstallBlueprintUtility.ExistingBlueprintFor(this).Position - bottomLeftPos, fac, shipRotNum, includeRock, onlyFloor: wreck);
 				}
 				if (!Destroyed)
 					Destroy(DestroyMode.Vanish);

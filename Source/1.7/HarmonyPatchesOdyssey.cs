@@ -313,7 +313,7 @@ namespace SaveOurShip2
 				//same rule as for the buildings of the gravship
 				ThingDef def = building.Item1;
 				IntVec3 position = building.Item2 - gravship.originalPosition;
-				if (def.rotatable || def.size.x != def.size.z)
+				if (def == null || def.rotatable || def.size.x != def.size.z)
 					ship.BuildingsDestroyed.Add(new Tuple<ThingDef, IntVec3, Rot4>(def, PrefabUtility.GetAdjustedLocalPosition(position, gravship.Rotation) + root, new Rot4(building.Item3.AsInt + gravship.Rotation.AsInt)));
 				else
 					ship.BuildingsDestroyed.Add(new Tuple<ThingDef, IntVec3, Rot4>(def, PrefabUtility.GetAdjustedThingLocalPosition(def, gravship.Rotation, position) + root, building.Item3));

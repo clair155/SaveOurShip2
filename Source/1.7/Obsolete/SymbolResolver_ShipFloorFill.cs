@@ -17,12 +17,10 @@ namespace SaveOurShip2
 			TerrainGrid terrainGrid = map.terrainGrid;
 			foreach (var item in rp.rect)
 			{
-				Thing thing;
 				if (rp.disableSinglePawn==true)
-					thing = ThingMaker.MakeThing(ResourceBank.ThingDefOf.ShipHullTile, null);
+					ShipFloor.Put(map, item);
 				else
-					thing = ThingMaker.MakeThing(ResourceBank.ThingDefOf.ShipHullTileWrecked, null);
-				GenSpawn.Spawn(thing, item, map, WipeMode.Vanish);
+					GenSpawn.Spawn(ResourceBank.ThingDefOf.ShipHullTileWrecked, item, map, WipeMode.Vanish);
 			}
 		}
 	}

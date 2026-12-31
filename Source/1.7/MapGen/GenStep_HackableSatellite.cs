@@ -31,11 +31,8 @@ namespace SaveOurShip2
 			ShipInteriorMod2.CircleUtility(c.x,c.z,radius,ref border, ref interior);
 			foreach (IntVec3 vec in interior)
 			{
-				Thing floor = ThingMaker.MakeThing(ResourceBank.ThingDefOf.ShipHullTile);
 				if (vec.GetFirstBuilding(map) == null)
-				{
-					GenSpawn.Spawn(floor, vec, map);
-				}
+					ShipFloor.Put(map, vec);
 			}
 			foreach (IntVec3 vec in border)
 			{

@@ -387,16 +387,14 @@ namespace SaveOurShip2
 			{
 				Log.Error(TranslatorFormattedStringExtensions.Translate("SoS.Error.AddOnHasOldVersionShip", ship.modContentPack.Name, ship));
 			}
+			ShipDesignParts.FindOldParts();
 
 			wreckDictionary = new Dictionary<ThingDef, ThingDef>
 			{
-				{ResourceBank.ThingDefOf.ShipHullTile, ResourceBank.ThingDefOf.ShipHullTileWrecked},
 				{ResourceBank.ThingDefOf.ShipHullTileMech, ResourceBank.ThingDefOf.ShipHullTileWrecked},
 				{ResourceBank.ThingDefOf.ShipHullTileArchotech, ResourceBank.ThingDefOf.ShipHullTileWrecked},
-				{ResourceBank.ThingDefOf.Ship_Beam, ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
 				{ResourceBank.ThingDefOf.Ship_BeamMech, ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
 				{ResourceBank.ThingDefOf.Ship_BeamArchotech, ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
-				{ThingDef.Named("Ship_Beam_Unpowered"), ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
 				{ThingDef.Named("Ship_BeamMech_Unpowered"), ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
 				{ThingDef.Named("Ship_BeamArchotech_Unpowered"), ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
 				{ThingDef.Named("ShipInside_SolarGenerator"), ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
@@ -405,27 +403,15 @@ namespace SaveOurShip2
 				{ThingDef.Named("ShipInside_PassiveVent"), ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
 				{ThingDef.Named("ShipInside_PassiveVentMechanoid"), ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
 				{ThingDef.Named("ShipInside_PassiveVentArchotech"), ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
-				{ResourceBank.ThingDefOf.ShipAirlock, ResourceBank.ThingDefOf.ShipAirlockWrecked},
 				{ThingDef.Named("ShipAirlockMech"), ResourceBank.ThingDefOf.ShipAirlockWrecked},
 				{ThingDef.Named("ShipAirlockArchotech"), ResourceBank.ThingDefOf.ShipAirlockWrecked},
-				{ThingDef.Named("ShipAirlockBeam"), ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
 				{ThingDefOf.GravshipHull, ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
 				{EP_DefOf.Autodoor, ResourceBank.ThingDefOf.ShipAirlockWrecked}
 			};
 			archoConversions = new Dictionary<ThingDef, ThingDef>()
 			{
-				{ThingDef.Named("Ship_Beam_Unpowered"), ThingDef.Named("Ship_BeamArchotech_Unpowered")},
-				{ResourceBank.ThingDefOf.Ship_Beam, ResourceBank.ThingDefOf.Ship_BeamArchotech},
-				{ThingDef.Named("Ship_Corner_OneOne"), ThingDef.Named("Ship_Corner_Archo_OneOne")},
-				{ThingDef.Named("Ship_Corner_OneOneFlip"), ThingDef.Named("Ship_Corner_Archo_OneOneFlip")},
-				{ThingDef.Named("Ship_Corner_OneTwo"), ThingDef.Named("Ship_Corner_Archo_OneTwo")},
-				{ThingDef.Named("Ship_Corner_OneTwoFlip"), ThingDef.Named("Ship_Corner_Archo_OneTwoFlip")},
-				{ThingDef.Named("Ship_Corner_OneThree"), ThingDef.Named("Ship_Corner_Archo_OneThree")},
-				{ThingDef.Named("Ship_Corner_OneThreeFlip"), ThingDef.Named("Ship_Corner_Archo_OneThreeFlip")},
 				{ThingDef.Named("ShipInside_SolarGenerator"), ThingDef.Named("ShipInside_SolarGeneratorArchotech")},
 				{ThingDef.Named("ShipInside_PassiveVent"), ThingDef.Named("ShipInside_PassiveVentArchotech")},
-				{ResourceBank.ThingDefOf.ShipAirlock, ThingDef.Named("ShipAirlockArchotech")},
-				{ResourceBank.ThingDefOf.ShipHullTile, ResourceBank.ThingDefOf.ShipHullTileArchotech},
 				{ThingDef.Named("Ship_BeamMech_Unpowered"), ThingDef.Named("Ship_BeamArchotech_Unpowered")},
 				{ResourceBank.ThingDefOf.Ship_BeamMech, ResourceBank.ThingDefOf.Ship_BeamArchotech},
 				{ThingDef.Named("Ship_Corner_OneOne_Mech"), ThingDef.Named("Ship_Corner_Archo_OneOne")},
@@ -1764,9 +1750,24 @@ namespace SaveOurShip2
 					{
 						TerrainDef terrain = DefDatabase<TerrainDef>.GetNamed(shape.shapeOrDef);
 						IntVec3 pos = new IntVec3(shape.x, 0, shape.z);
-						if (shipDef.saveSysVer == 2)
+						if (shipDef.saveSysVer == 2 || terrain == TerrainDefOf.Substructure)
 							pos = adjPosWithFlip;
-						if (pos.InBounds(map) && (wreckLevel < 3 || Rand.Chance(0.2f)))
+						if (terrain == TerrainDefOf.Substructure)
+						{
+							if (pos.InBounds(map))
+							{
+								if (wreckLevel > 2)
+								{
+									Thing plating = GenSpawn.Spawn(ResourceBank.ThingDefOf.ShipHullTileWrecked, pos, map);
+									if (fac == Faction.OfPlayer)
+										plating.SetFactionDirect(fac);
+								}
+								else
+									ShipFloor.Put(map, pos);
+								cellsToFog.Add(pos);
+							}
+						}
+						else if (pos.InBounds(map) && (wreckLevel < 3 || Rand.Chance(0.2f)))
 							map.terrainGrid.SetTerrain(pos, terrain);
 						if (wreckLevel < 3 && terrain.fertility > 0 && pos.GetEdifice(map) == null)
 						{
@@ -2706,9 +2707,9 @@ namespace SaveOurShip2
 				return pos + adjustment;
 		}
 		//td change or make new for call on ship direct
-		public static void MoveShip(Building core, Map targetMap, IntVec3 adjustment, Faction fac = null, byte rotNum = 0, bool includeRock = false, bool clearArea = false)
+		public static void MoveShip(Building core, Map targetMap, IntVec3 adjustment, Faction fac = null, byte rotNum = 0, bool includeRock = false, bool clearArea = false, SpaceShipCache onlyFloor = null)
 		{
-			if (core.DestroyedOrNull())
+			if (core == null ? onlyFloor == null : core.Destroyed) //a wreck can be nothing but floor
 			{
 				Log.Warning("SOS2: ".Colorize(Color.cyan) + "Ship move to map: ".Colorize(Color.red) + targetMap + " failed, target destroyed!".Colorize(Color.red));
 				return;
@@ -2744,11 +2745,11 @@ namespace SaveOurShip2
 
 			MoveShipFlag = true;
 			shipOriginMap = null;
-			Map sourceMap = core.Map;
+			Map sourceMap = core?.Map ?? onlyFloor.Map;
 			bool sourceMapIsSpace = sourceMap.IsSOS2Space();
 			var sourceMapComp = sourceMap.GetComponent<ShipMapComp>();
-			bool playerMove = core.Faction == Faction.OfPlayer && sourceMapComp.ShipMapState != ShipMapState.inCombat;
-			int shipIndex = sourceMapComp.ShipIndexOnVec(core.Position);
+			bool playerMove = core?.Faction == Faction.OfPlayer && sourceMapComp.ShipMapState != ShipMapState.inCombat;
+			int shipIndex = core != null ? sourceMapComp.ShipIndexOnVec(core.Position) : onlyFloor.Index;
 			if (shipIndex == -1)
 			{
 				Log.Error("SOS2: ".Colorize(Color.cyan) + sourceMap + " Ship move to map: ".Colorize(Color.red) + targetMap + " failed, no valid ship index found! Save, reload and report!".Colorize(Color.red));
@@ -2764,7 +2765,7 @@ namespace SaveOurShip2
 			HashSet<IntVec3> sourceArea = new HashSet<IntVec3>(ship.Area);
 
 			if (targetMap == null)
-				targetMap = core.Map;
+				targetMap = sourceMap;
 
 			bool targetMapIsSpace = targetMap.IsSOS2Space();
 			float weBeCrashing = 0;
@@ -3541,7 +3542,7 @@ namespace SaveOurShip2
 				gravship = PickUpShip(ship);
 			if (gravship == null) //no engine and no place for a temporary one
 			{
-				MoveShip(ship.Core ?? ship.Parts.FirstOrDefault() ?? ShipFloor.TempRoot(ship), targetMap, vec, null, 0);
+				MoveShip(ship.Core ?? ship.Parts.FirstOrDefault(), targetMap, vec, null, 0, onlyFloor: ship);
 				return;
 			}
 			controller.PlaceGravship(gravship, gravship.originalPosition + vec, targetMap);
