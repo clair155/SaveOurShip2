@@ -1531,6 +1531,8 @@ namespace SaveOurShip2
 			int tick = Find.TickManager.TicksGame;
 			if (tick % 60 == 0)
 				pawnsKeptInside = map.mapPawns.AllPawnsSpawned.Where(p => p.Faction != Faction.OfPlayer && !CanLeaveShip(p)).ToHashSet();
+			if (Hovering && tick % 30 == 0)
+				HoverFlight.DropPawnsOffShip(map);
 			if (ShipMapState == ShipMapState.inCombat)
 			{
 				foreach (int index in ShipsToMove.ToList())
@@ -2562,7 +2564,7 @@ namespace SaveOurShip2
 					else //blocked
 					{
 						//td message ready to move
-						Find.LetterStack.ReceiveLetter(TranslatorFormattedStringExtensions.Translate("SoS.OrbitAchieved"), TranslatorFormattedStringExtensions.Translate("SoS.OrbitAchievedDesc"), LetterDefOf.PositiveEvent);
+						SendArrivalLetter();
 					}
 					ShipMapState = ShipMapState.isGraveyard;
 					map.Parent.GetComponent<TimedForcedExitShip>().StartForceExitAndRemoveMapCountdown(10000);
@@ -2571,9 +2573,15 @@ namespace SaveOurShip2
 				{
 					mapParent.SetNominalPos(Hovering);
 					ShipMapState = ShipMapState.nominal;
-					Find.LetterStack.ReceiveLetter(TranslatorFormattedStringExtensions.Translate("SoS.OrbitAchieved"), TranslatorFormattedStringExtensions.Translate("SoS.OrbitAchievedDesc"), LetterDefOf.PositiveEvent);
+					SendArrivalLetter();
 				}
 			}
+		}
+
+		private void SendArrivalLetter()
+		{
+			string key = Hovering ? "SoS.HoverAchieved" : "SoS.OrbitAchieved";
+			Find.LetterStack.ReceiveLetter(key.Translate(), (key + "Desc").Translate(), LetterDefOf.PositiveEvent);
 		}
 
 		// Land or crash, the player picks the place on the map

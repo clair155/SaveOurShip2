@@ -62,6 +62,31 @@ namespace SaveOurShip2
 				return hovering ? 50f + 50f * climbed : 100f + 900f * climbed;
 			}
 		}
+		//tile of the surface below the ship
+		private PlanetTile groundTile = PlanetTile.Invalid;
+		private Vector3 groundTilePos; //where the ship was when the tile was looked up
+		public PlanetTile GroundTile
+		{
+			get
+			{
+				if (!groundTile.Valid || (drawPos - groundTilePos).sqrMagnitude > 1f)
+				{
+					PlanetLayer surface = Find.WorldGrid.Surface;
+					float bestDistance = float.MaxValue;
+					for (int i = 0; i < surface.TilesCount; i++)
+					{
+						float distance = (surface.GetTileCenter(i) - drawPos).sqrMagnitude;
+						if (distance < bestDistance)
+						{
+							bestDistance = distance;
+							groundTile = surface.Tiles[i].tile;
+						}
+					}
+					groundTilePos = drawPos;
+				}
+				return groundTile;
+			}
+		}
 		public Vector3 drawPos;
 		public Vector3 loadedDrawPos = Vector3.zero;
 		public Vector3 originDrawPos = Vector3.zero;

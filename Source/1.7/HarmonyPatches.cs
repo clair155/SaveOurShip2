@@ -714,7 +714,9 @@ namespace SaveOurShip2
 					col = true;
 				}
 				__result += " (";
-				if (col)
+				if (HoverFlight.IsHovering(map))
+					__result += "SoS.AtmosphereThin".Translate();
+				else if (col)
 					__result += "SoS.AtmosphereVacuum".Translate().Colorize(Color.red);
 				else
 					__result += "SoS.AtmosphereVacuum".Translate();
@@ -5326,7 +5328,7 @@ namespace SaveOurShip2
             if (position == Vector3.zero) return;
             // The world button and its hotkey share this toggle; center only in world view.
             // Tile identifies the map/layer, while DrawPos follows the ship's orbit.
-            if (ship.Tile.Valid) PlanetLayer.Selected = ship.Tile.Layer;
+            if (ship.Tile.Valid) PlanetLayer.Selected = HoverFlight.IsHovering(ship) ? Find.WorldGrid.Surface : ship.Tile.Layer;
             Find.WorldCameraDriver.JumpTo(position);
         }
     }

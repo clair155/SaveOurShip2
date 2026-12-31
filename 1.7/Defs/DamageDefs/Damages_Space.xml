@@ -12,6 +12,16 @@
     <canUseDeflectMetalEffect>false</canUseDeflectMetalEffect>
   </DamageDef>
 
+  <!-- leaving a hovering ship -->
+  <DamageDef>
+    <defName>SoS_Fall</defName>
+    <label>fall</label>
+    <externalViolence>false</externalViolence>
+    <deathMessage>{0} has fallen to their death.</deathMessage>
+    <canUseDeflectMetalEffect>false</canUseDeflectMetalEffect>
+    <hediff>Crush</hediff>
+  </DamageDef>
+
   <DamageDef>
     <defName>FormgelSlime</defName>
     <label>formgel slime</label>

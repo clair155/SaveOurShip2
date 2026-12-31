@@ -244,6 +244,12 @@ namespace SaveOurShip2
 		}
 
 		[DefOf]
+		public static class DamageDefOf
+		{
+			public static DamageDef SoS_Fall;
+		}
+
+		[DefOf]
 		public static class HediffDefOf
 		{
 			public static HediffDef SpaceHypoxia;

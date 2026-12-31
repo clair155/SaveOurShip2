@@ -345,6 +345,7 @@
 	<SoS.DamagedReactorHurtsPawn>{0} is suffering radiation burns from a damaged reactor!</SoS.DamagedReactorHurtsPawn>
 	<SoS.EVACapable>EVA capable.</SoS.EVACapable>
 	<SoS.AtmosphereVacuum>Vacuum</SoS.AtmosphereVacuum>
+	<SoS.AtmosphereThin>Thin Atmosphere</SoS.AtmosphereThin>
 	<SoS.Atmosphere>Breathable Atmosphere</SoS.Atmosphere>
 	<SoS.AtmosphereNonBreathable>Non-Breathable Atmosphere</SoS.AtmosphereNonBreathable>
 	<SoS.AtmosphereBreach>Breach detected!</SoS.AtmosphereBreach>
@@ -751,7 +752,7 @@ Successful dodge means miss by a lot, projectile doesn't even enter target map.<
 	<SoS.ChangePower>Change power output</SoS.ChangePower>
 	<SoS.ChangePowerDesc>Change the ship's power output. \nThe higher the power, the more energy it wastes. Wasting energy offset is 0.2 for each level, so it's more efficient to keep it at a moderate level if you are not in a hurry. \n\nCurrent level: {0}</SoS.ChangePowerDesc>
 	<SoS.HoveringShip>Hover ship</SoS.HoveringShip>
-	<SoS.HoveringShipDesc>Start the ship hover sequence with the current configuration. Ship will hover over the surface, it's useful if you intend to land at locations on the planet.</SoS.HoveringShipDesc>
+	<SoS.HoveringShipDesc>Start the ship hover sequence with the current configuration. Ship will hover over the surface, it's useful if you intend to land at locations on the planet.\n\nThe air outside is thin but breathable. Anyone who leaves the ship will fall to their death.</SoS.HoveringShipDesc>
 	<SoS.SpeedDownForLanding>Speed slowed down as approaching the destination.</SoS.SpeedDownForLanding>
 	<SoS.LandingRitual>Landing ritual</SoS.LandingRitual>
 	<SoS.LandingRitualDesc>Land {0} at {1}.\n\nThe pilot and the copilot bring the ship down. The better they do, the sooner the ship can launch again and the lower the risk of an incident. You choose the landing place after the ritual.\n\nWithout the ritual, the ship lands on its own later, with the quality of its launch.</SoS.LandingRitualDesc>

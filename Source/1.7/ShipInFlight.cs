@@ -145,13 +145,14 @@ namespace SaveOurShip2
 		}
 	}
 
-	//mechs do not mind the vacuum and go for a walk off the deck. A moving ship leaves them behind, see KillAllOffShip
+	//mechs do not mind the vacuum and go for a walk off the deck. A moving ship leaves them behind, see KillAllOffShip.
+	//Nobody minds the thin air next to a hovering ship either, but there is nothing to stand on
 	[HarmonyPatch(typeof(RCellFinder), "RandomWanderDestFor")]
 	public static class NoWalkOffMovingShip
 	{
 		public static void Postfix(Pawn pawn, ref IntVec3 __result)
 		{
-			if (pawn.Map.Parent is WorldObjectOrbitingShip ship && ship.movingDrawPos && LeavesShip(pawn, __result))
+			if (pawn.Map.Parent is WorldObjectOrbitingShip ship && (ship.movingDrawPos || HoverFlight.IsHovering(ship)) && LeavesShip(pawn, __result))
 				__result = pawn.Position;
 		}
 		private static bool LeavesShip(Pawn pawn, IntVec3 goal) //there is no way to another ship but through space

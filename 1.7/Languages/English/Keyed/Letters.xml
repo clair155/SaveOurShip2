@@ -45,6 +45,10 @@
 	<SoS.OrbitAchieved>Orbit achieved!</SoS.OrbitAchieved>
 	<SoS.OrbitAchievedDesc>Your colonists gaze in awe at the planet beneath them. Successfully launching a spacecraft is a major milestone - but you're not out of the Rim yet.\n\nIn addition to a cryptosleep casket for each colonist, interstellar flight will require an AI to pilot the ship and a Johnson-Tanaka drive to propel it. The latter technology requires the use of at least rare component you will not be able to construct on your own: an Entanglement Manifold.\n\nPerhaps one of the derelict ships orbiting this planet still holds a functional drive you could salvage...</SoS.OrbitAchievedDesc>
 	
+	<!-- hover -->
+	<SoS.HoverAchieved>Hovering</SoS.HoverAchieved>
+	<SoS.HoverAchievedDesc>Your ship has reached its hover altitude, just above the ground. From here it can fly to another place on the planet and land there.\n\nThe air outside is thin but breathable, and it is about as warm as on the ground below. Gravity still pulls at everyone, though. Anyone who leaves the ship will fall to their death.</SoS.HoverAchievedDesc>
+	
 	<!-- sat -->
 	<SoS.SatelliteRepairFail>Repair failed</SoS.SatelliteRepairFail>
 	<SoS.SatelliteRepairFailDesc>{0} failed to repair the ancient satellite. Further attempts are still possible, but will be more difficult.</SoS.SatelliteRepairFailDesc>
