@@ -229,7 +229,7 @@
     </Operation>
 
     <Operation Class="PatchOperationAdd">
-        <xpath>Defs/ThingDef[defName="Ship_AvatarCasket" or defName="Ship_Engine_Large" or defName="Ship_Engine"]</xpath>
+        <xpath>Defs/ThingDef[defName="Ship_AvatarCasket" or defName="Ship_Engine_Large"]</xpath>
         <value>
             <uiIconScale>0.9</uiIconScale>
         </value>
@@ -425,81 +425,9 @@
     </Operation>
 
     <Operation Class="PatchOperationAdd">
-        <xpath>Defs/ThingDef[defName="Ship_Engine_Small" or defName="Ship_Engine" or defName="Ship_Engine_Large" or defName="Ship_Engine_Archotech"][not(terrainAffordanceNeeded)]</xpath>
+        <xpath>Defs/ThingDef[defName="Ship_Engine_Large" or defName="Ship_Engine_Archotech"][not(terrainAffordanceNeeded)]</xpath>
         <value>
             <terrainAffordanceNeeded>Substructure</terrainAffordanceNeeded>
-        </value>
-    </Operation>
-
-    <Operation Class="PatchOperationReplace">
-        <xpath>Defs/ThingDef[defName="Ship_Engine_Small"]/comps/li[@Class="CompProperties_GravshipThruster"]</xpath>
-        <value>
-            <li Class="CompProperties_GravshipThruster">
-                <componentTypeDef>Thruster</componentTypeDef>
-                <exclusionAreaSize>(4, 0, 7)</exclusionAreaSize>
-                <exclusionAreaOffset>(-1, 0, -8)</exclusionAreaOffset>
-                <directionInfluence>20</directionInfluence>
-                <flameSize>4.0</flameSize>
-                <flameOffsetsPerDirection>
-                    <li>(0, 0, 1.0)</li>
-                    <li>(0, 0, 0.5)</li>
-                    <li>(0, 0, 0.5)</li>
-                    <li>(0, 0, 0.5)</li>
-                </flameOffsetsPerDirection>
-                <flameShaderType>MoteGlow</flameShaderType>
-                <flameShaderParameters>
-                    <_MainTex>/Things/Building/Ship/Ship_Engine_Trail_Single</_MainTex>
-                </flameShaderParameters>
-                <requiresLOS>false</requiresLOS>
-                <maxSimultaneous>99</maxSimultaneous>
-                <maxDistance>500</maxDistance>
-                <exhaustSettings>
-                    <exhaustFleckDef>GravshipThrusterExhaust</exhaustFleckDef>
-                    <emissionsPerSecond>40.0</emissionsPerSecond>
-                    <spawnRadiusRange>0.0~0.5</spawnRadiusRange>
-                    <velocity>(0.0,0.0,-20.0)</velocity>
-                    <velocityRotationRange>-10.0~10.0</velocityRotationRange>
-                    <velocityMultiplierRange>0.8~1.2</velocityMultiplierRange>
-                    <rotationOverTimeRange>-180.0~180.0</rotationOverTimeRange>
-                    <scaleRange>1.5~3.0</scaleRange>
-                </exhaustSettings>
-            </li>
-        </value>
-    </Operation>
-
-    <Operation Class="PatchOperationReplace">
-        <xpath>Defs/ThingDef[defName="Ship_Engine"]/comps/li[@Class="CompProperties_GravshipThruster"]</xpath>
-        <value>
-            <li Class="CompProperties_GravshipThruster">
-                <componentTypeDef>Thruster</componentTypeDef>
-                <exclusionAreaSize>(5, 0, 7)</exclusionAreaSize>
-                <exclusionAreaOffset>(-2, 0, -8)</exclusionAreaOffset>
-                <directionInfluence>30</directionInfluence>
-                <flameSize>4.0</flameSize>
-                <flameOffsetsPerDirection>
-                    <li>(0, 0, 1.0)</li>
-                    <li>(0, 0, 0.5)</li>
-                    <li>(0, 0, 0.5)</li>
-                    <li>(0, 0, 0.5)</li>
-                </flameOffsetsPerDirection>
-                <flameShaderType>MoteGlow</flameShaderType>
-                <flameShaderParameters>
-                    <_MainTex>/Things/Building/Ship/Ship_Engine_Trail_Double</_MainTex>
-                </flameShaderParameters>
-                <requiresLOS>false</requiresLOS>
-                <maxSimultaneous>99</maxSimultaneous>
-                <maxDistance>500</maxDistance>
-                <exhaustSettings>
-                    <exhaustFleckDef>GravshipThrusterExhaust</exhaustFleckDef>
-                    <emissionsPerSecond>40.0</emissionsPerSecond>
-                    <spawnRadiusRange>0.0~0.5</spawnRadiusRange>
-                    <velocity>(0.0,0.0,-20.0)</velocity>
-                    <velocityRotationRange>-10.0~10.0</velocityRotationRange>
-                    <velocityMultiplierRange>0.8~1.2</velocityMultiplierRange>
-                    <rotationOverTimeRange>-180.0~180.0</rotationOverTimeRange>
-                    <scaleRange>3.0~5.0</scaleRange>
-                </exhaustSettings>
-            </li>
         </value>
     </Operation>
 
@@ -542,8 +470,6 @@
     <Operation Class="PatchOperationAdd">
         <xpath>Defs/ThingDef[defName="GravEngine" or defName="VGE_GravhulkEngine" or defName="VGE_GravjumperEngine"]/comps/li[@Class="CompProperties_AffectedByFacilities"]/linkableFacilities</xpath>
         <value>
-            <li>Ship_Engine_Small</li>
-            <li>Ship_Engine</li>
             <li>Ship_Engine_Large</li>
             <li>Ship_Engine_Archotech</li>
             <li>ShipConsoleTactical</li>
@@ -900,29 +826,6 @@
                 </value>
             </li>
 
-            <li Class="PatchOperationReplace">
-                <xpath>Defs/ThingDef[defName="Ship_Engine_Small" or defName="Ship_Engine"]/comps/li[@Class="CompProperties_Refuelable"]/fuelFilter/thingDefs</xpath>
-                <value>
-                    <thingDefs>
-						<li>VGE_Astrofuel</li>
-					</thingDefs>
-                </value>
-            </li>
-
-            <li Class="PatchOperationReplace">
-                <xpath>Defs/ThingDef[defName="Ship_Engine_Small"]/comps/li[@Class="CompProperties_Refuelable"]/fuelCapacity</xpath>
-                <value>
-                    <fuelCapacity>100.0</fuelCapacity>
-                </value>
-            </li>
-
-            <li Class="PatchOperationReplace">
-                <xpath>Defs/ThingDef[defName="Ship_Engine"]/comps/li[@Class="CompProperties_Refuelable"]/fuelCapacity</xpath>
-                <value>
-                    <fuelCapacity>200.0</fuelCapacity>
-                </value>
-            </li>
-
             <li Class="PatchOperationRemove">
                 <xpath>Defs/ThingDef[defName="GravFieldExtender" or defName="VGE_GravFieldAmplifier" or defName="VGE_GravjumperEngine" or defName="GravEngine" or defName="VGE_GravhulkEngine" or defName="ChemfuelTank" or defName="LargeChemfuelTank" or defName="VGE_GiantAstrofuelTank"]/comps/li[@Class="CompProperties_Breakdownable"]</xpath>
             </li>
@@ -1125,16 +1028,16 @@
                 </value>
             </li>
 
-            <!-- ships are built from substructure, gravship hull and thrusters. The parts of SOS2 with the same job are not in the menu, but still have blueprints for "rebuild" and the ship blueprint items. Ship_Beam is the unused one of the game -->
+            <!-- ships are built from substructure, gravship hull and thrusters. The parts of SOS2 with the same job are not in the menu, but still have blueprints for "rebuild" and the ship blueprint items. Ship_Beam and Ship_Engine are the unused ones of the game -->
             <li Class="PatchOperationAdd">
-                <xpath>Defs/ThingDef[defName="ShipHullTileArchotech" or defName="ShipInside_PassiveVent" or defName="ShipInside_PassiveVentArchotech" or defName="Ship_BeamArchotech_Unpowered" or defName="Ship_Beam" or defName="Ship_BeamArchotech" or @Name="ShipCornerArchotech" or defName="ShipInside_SolarGenerator" or defName="ShipInside_SolarGeneratorArchotech" or defName="ShipAirlockArchotech" or defName="Ship_Engine_Small" or defName="Ship_Engine"]</xpath>
+                <xpath>Defs/ThingDef[defName="ShipHullTileArchotech" or defName="ShipInside_PassiveVent" or defName="ShipInside_PassiveVentArchotech" or defName="Ship_BeamArchotech_Unpowered" or defName="Ship_Beam" or defName="Ship_BeamArchotech" or @Name="ShipCornerArchotech" or defName="ShipInside_SolarGenerator" or defName="ShipInside_SolarGeneratorArchotech" or defName="ShipAirlockArchotech" or defName="Ship_Engine"]</xpath>
                 <value>
                     <canGenerateDefaultDesignator>false</canGenerateDefaultDesignator>
                 </value>
             </li>
 
             <li Class="PatchOperationReplace">
-                <xpath>Defs/ThingDef[defName="VGE_FlightComputer" or defName="VGE_GravshipBlackBox" or defName="VGE_GravtechConsole" or defName="ShipHullTileMech" or defName="ShipHullTileArchotech" or defName="ShipInside_PassiveVent" or defName="ShipInside_PassiveVentMechanoid" or defName="ShipInside_PassiveVentArchotech" or defName="Ship_BeamMech_Unpowered" or defName="Ship_BeamArchotech_Unpowered" or defName="Ship_Beam" or defName="Ship_BeamMech" or defName="Ship_BeamArchotech" or @Name="ShipCornerMech" or @Name="ShipCornerArchotech" or defName="ShipInside_SolarGenerator" or defName="ShipInside_SolarGeneratorMech" or defName="ShipInside_SolarGeneratorArchotech" or defName="VGE_GravtechConsole" or defName="VGE_EngineeringConsole" or @Name="VGE_GravshipArtilleryBase" or defName="VGE_TargetingTerminal" or defName="VGE_PointDefenseTurret" or defName="VGE_AmmoBox_GaussShell" or defName="VGE_OperatorSubpersonaCore" or defName="ShipAirlockArchotech"]/researchPrerequisites</xpath>
+                <xpath>Defs/ThingDef[defName="VGE_FlightComputer" or defName="VGE_GravshipBlackBox" or defName="VGE_GravtechConsole" or defName="ShipHullTileMech" or defName="ShipHullTileArchotech" or defName="ShipInside_PassiveVent" or defName="ShipInside_PassiveVentMechanoid" or defName="ShipInside_PassiveVentArchotech" or defName="Ship_BeamMech_Unpowered" or defName="Ship_BeamArchotech_Unpowered" or defName="Ship_Beam" or defName="Ship_Engine" or defName="Ship_BeamMech" or defName="Ship_BeamArchotech" or @Name="ShipCornerMech" or @Name="ShipCornerArchotech" or defName="ShipInside_SolarGenerator" or defName="ShipInside_SolarGeneratorMech" or defName="ShipInside_SolarGeneratorArchotech" or defName="VGE_GravtechConsole" or defName="VGE_EngineeringConsole" or @Name="VGE_GravshipArtilleryBase" or defName="VGE_TargetingTerminal" or defName="VGE_PointDefenseTurret" or defName="VGE_AmmoBox_GaussShell" or defName="VGE_OperatorSubpersonaCore" or defName="ShipAirlockArchotech"]/researchPrerequisites</xpath>
                 <value>
                     <researchPrerequisites Inherit="False"/>
                 </value>

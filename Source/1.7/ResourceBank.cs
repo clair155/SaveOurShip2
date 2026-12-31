@@ -85,7 +85,6 @@ namespace SaveOurShip2
 			public static ThingDef Apparel_SpaceSurvivalBelt;
 			public static ThingDef MechaniteFire;
 			public static ThingDef ShipArchotechSpore;
-			public static ThingDef Ship_Engine_Small;
 			public static ThingDef ShipArchotechPillarB;
 			public static ThingDef ShipArchotechPillarC;
 			public static ThingDef ShipArchotechPillarD;
@@ -113,7 +112,6 @@ namespace SaveOurShip2
 			public static ThingDef ShipTorpedo_HighExplosive;
 			public static ThingDef ShipTorpedo_EMP;
 			public static ThingDef ShipTorpedo_Antimatter;
-			public static ThingDef Ship_Engine;
 			public static ThingDef Ship_Engine_Large;
 			public static ThingDef Ship_Engine_Interplanetary;
 			public static ThingDef Ship_Engine_Interplanetary_Large;
@@ -483,7 +481,6 @@ namespace SaveOurShip2
 			// ResourceBank.ThingDefOf
 			EP_DefOf.Autodoor,
 			ResourceBank.ThingDefOf.ShipInside_SolarGenerator,
-			ResourceBank.ThingDefOf.Ship_Engine,
 			ResourceBank.ThingDefOf.Ship_Engine_Interplanetary,
 			ResourceBank.ThingDefOf.Ship_Engine_Interplanetary_Large,
 			ResourceBank.ThingDefOf.Ship_Engine_Large,
@@ -494,7 +491,6 @@ namespace SaveOurShip2
 			DefDatabase<ThingDef>.GetNamedSilentFail("ShipHeatsinkLarge"),
 			DefDatabase<ThingDef>.GetNamedSilentFail("Ship_Reactor"),
 			DefDatabase<ThingDef>.GetNamedSilentFail("Ship_Reactor_Small"),
-			DefDatabase<ThingDef>.GetNamedSilentFail("Ship_Engine_Small"),
 			DefDatabase<ThingDef>.GetNamedSilentFail("Ship_Thruster"),
 			DefDatabase<ThingDef>.GetNamedSilentFail("ShipSpinalBarrelKinetic"),
 			DefDatabase<ThingDef>.GetNamedSilentFail("ShipSpinalBarrelLaser"),

@@ -1430,7 +1430,7 @@ namespace SaveOurShip2
 			int randomLarge = Rand.RangeInclusive(0, 2);
 			int randomSpinal = Rand.RangeInclusive(0, 2);
 			//generate normal parts
-			foreach (ShipShape shape in ShipDesignParts.For(shipDef, wreckLevel))
+			foreach (ShipShape shape in ShipDesignParts.For(shipDef, wreckLevel, unlockedJT))
 			{
 				try
 				{
@@ -1525,12 +1525,9 @@ namespace SaveOurShip2
 									def = wreckDictionary[def];
 									wreckReplace = true;
 								}
-								else if (!unlockedJT && def.HasComp(typeof(CompEngineTrail))) //replace JT drives if not unlocked via story
+								else if (!unlockedJT && def == ResourceBank.ThingDefOf.Ship_Engine_Interplanetary_Large) //replace JT drives if not unlocked via story, ShipDesignParts does it for the small one
 								{
-									if (def == ResourceBank.ThingDefOf.Ship_Engine_Interplanetary)
-										def = ResourceBank.ThingDefOf.Ship_Engine;
-									else if (def == ResourceBank.ThingDefOf.Ship_Engine_Interplanetary_Large)
-										def = ResourceBank.ThingDefOf.Ship_Engine_Large;
+									def = ResourceBank.ThingDefOf.Ship_Engine_Large;
 								}
 								else if (isMechs && def.building.IsTurret) //replace turets with mech version if ROY active
 								{

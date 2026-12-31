@@ -9,6 +9,8 @@ The parts that RimWorld, Odyssey and Vanilla Gravship Expanded have too are gone
   Ship_Corner_One...            -> nothing (the game draws the slope), or gravship hull where one closes a room or holds the ship together
   ShipPilotSeatMini             -> copilot console, turned around (its chair is on the other side)
   ShipCapacitorSmall, ShipCapacitor -> gravship capacitors in the same place and next to it, for about the same energy. Batteries if there is no room for one
+  Ship_Engine_Small, Ship_Engine -> one or two small thrusters at the stern of the old place, gravship hull in the rest of it,
+                                   and astrofuel tanks with pipes. The stern gets one cell longer if there is no room for a tank
 
 Run it again after new designs came from upstream (take their version of a file in a merge conflict).
 Designs that are converted already do not change.
@@ -16,6 +18,7 @@ Designs that are converted already do not change.
 usage: python ship_designs.py [--check]        --check only reports what would change
 """
 import glob
+import heapq
 import json
 import os
 import random
@@ -42,6 +45,22 @@ SEAT, CONSOLE = 'ShipPilotSeatMini', 'VGE_CopilotConsole'
 CAPACITORS = {'ShipCapacitorSmall': 1000, 'ShipCapacitor': 10000}  # and their energy in Wd
 CAPACITOR, CAPACITOR_ENERGY = 'VGE_GravshipCapacitor', 1500
 KEEP_FREE = {'ShipSalvageBay', 'ShipShuttleBay', 'ShipShuttleBayLarge', 'ShipHardpoint', 'ShipHardpointExtraMedium', 'ShipHardpointSmall', 'ShipAirlockBeamTile', 'SteamGeyser'}
+
+ROCKETS = {'Ship_Engine_Small': (2, (0,)), 'Ship_Engine': (3, (0, 2))}  # width, and the columns where the thrusters go
+JT_DRIVE = 'Ship_Engine_Interplanetary'  # the game puts two small thrusters in its place as long as the player does not have the drive (ShipDesignParts.cs)
+THRUSTER, THRUSTER_ZONE = 'SmallThruster', 5
+TANK, LARGE_TANK, PIPE = 'ChemfuelTank', 'LargeChemfuelTank', 'VGE_HiddenAstrofuelPipe'
+THRUST_PER_TANK = 8  # the rocket engines had 100 fuel for each
+# where the user of a building stands
+USED_FROM = {
+    'AncientCryptosleepCasket': (1, 0), 'ArchoRecycler': (0, -1), 'BiofuelRefinery': (0, -1), 'Campfire': (0, -1), 'CommsConsole': (0, 2), 'CrittersleepCasket': (0, 1),
+    'CrittersleepCasketLarge': (0, 2), 'Cryptonest': (0, 1), 'CryptosleepCasket': (1, 0), 'CasketFilled': (1, 0), 'DeepDrill': (0, -1), 'DrugLab': (0, -1), 'ElectricCrematorium': (0, -1),
+    'ElectricSmelter': (0, -1), 'ElectricSmithy': (0, -1), 'ElectricStove': (0, -1), 'ElectricTailoringBench': (0, -1), 'FabricationBench': (0, -1), 'GroundPenetratingScanner': (0, 2),
+    'HandTailoringBench': (0, -1), 'HiTechResearchBench': (0, -1), 'LongRangeMineralScanner': (0, 2), 'NutrientPasteDispenser': (0, 3), 'Piano': (0, 2), 'Ship_CryptosleepCasket': (1, 0),
+    'Ship_SecurityConsole': (-1, 0), 'ShipConsoleScience': (0, 1), 'ShipConsoleTactical': (0, 1), 'SimpleResearchBench': (0, -1), 'TableButcher': (0, -1), 'TableMachining': (0, -1),
+    'TableSculpting': (0, -1), 'TelescopeSpace': (0, 1), 'Turret_Mortar': (0, -1), 'VGE_CopilotConsole': (0, -1),
+}
+GROUND = re.compile('Tile|Carpet|_Rough|Gravel|Flagstone|PlankFloor|SoilShip|Ice$|FakeFloor|Terrain$')  # floors, all other things that are not in BUILDINGS lie or stand there
 
 FACING = ((0, 1), (1, 0), (0, -1), (-1, 0))  # north, east, south, west
 
@@ -85,8 +104,11 @@ def occupied(x, z, rot, w, h):
 class Design:
     """symbols of a design (key -> inner xml of its value) and its parts (x, z, rot, key)"""
 
-    def __init__(self, symbol_table, big_string, core=None):
+    def __init__(self, symbol_table, big_string, core=None, name=''):
         self.core = core  # the main bridge (x, z, rot, name), it is not one of the parts
+        self.blueprint = name.startswith('BP')
+        self.whole = not name.startswith('StartSite')  # those are ruins
+        self.longer = (0, 0)
         self.symbols = {}
         for key, value in re.findall(r'<li>\s*<key>(.*?)</key>\s*<value>(.*?)</value>\s*</li>', symbol_table, re.S):
             self.symbols[unescape(key)] = value
@@ -335,7 +357,257 @@ def swap_capacitors(design):
     return True
 
 
-PASSES = [modernize, turn_seats, swap_capacitors]
+def turned(v, rot):
+    x, z = v
+    return ((x, z), (z, -x), (-x, -z), (-z, x))[rot]
+
+
+def place_of(cells, rot, w, h):
+    """the position of a building that covers these cells"""
+    return next(c for c in sorted(cells) if set(occupied(*c, rot, w, h)) == set(cells))
+
+
+class Rocket:
+    """an engine place: at(row, column) is a cell of it, row 0 is the stern"""
+
+    def __init__(self, x, z, rot, name):
+        self.rot, self.name = rot, name
+        self.width, self.columns = ROCKETS.get(name, ROCKETS['Ship_Engine'])
+        self.cells = set(occupied(x, z, rot, self.width, 3))
+        self.ahead, self.side = FACING[rot], FACING[(rot + 1) % 4]
+        self.first = min(self.row(c) for c in self.cells), min(self.column(c) for c in self.cells)
+
+    def row(self, c):
+        return c[0] * self.ahead[0] + c[1] * self.ahead[1]
+
+    def column(self, c):
+        return c[0] * self.side[0] + c[1] * self.side[1]
+
+    def at(self, row, column):
+        row, column = row + self.first[0], column + self.first[1]
+        return row * self.ahead[0] + column * self.side[0], row * self.ahead[1] + column * self.side[1]
+
+    def thrusters(self, back=0):
+        return [{self.at(row - back, column) for row in (0, 1)} for column in self.columns]
+
+
+def way(start, goal, allowed):
+    """the cells of the shortest way, without the start"""
+    distance, came, queue = {c: 0 for c in start}, {}, [(0, c) for c in sorted(start)]
+    while queue:
+        far, c = heapq.heappop(queue)
+        if c in goal:
+            cells = []
+            while c in came:
+                cells.append(c)
+                c = came[c]
+            return cells
+        for n in neighbours(c):
+            if n in allowed and n not in distance:
+                distance[n] = far + 1
+                came[n] = c
+                heapq.heappush(queue, (far + 1, n))
+    return None
+
+
+def swap_rockets(design):
+    all_parts = [(x, z, rot, design.names[key]) for x, z, rot, key in design.parts] + ([design.core] if design.core else [])
+    names = {p[3] for p in all_parts}
+    # a ship with nothing but JT drives needs fuel too if it has to fly without them. A blueprint always has them
+    if names.isdisjoint(ROCKETS) and (JT_DRIVE not in names or not names.isdisjoint((TANK, LARGE_TANK)) or design.blueprint):
+        return False
+    floor, solid, doors, walls, taken, loose, used, rockets, drives, tanks, piped = set(), set(), set(), set(), set(), set(), set(), [], [], [], set()
+    for x, z, rot, name in all_parts:
+        if name == FLOOR:
+            floor.add((x, z))
+        if name in USED_FROM:
+            used.add(tuple(map(sum, zip((x, z), turned(USED_FROM[name], rot)))))
+        if name in ROCKETS or name == JT_DRIVE and not design.blueprint:
+            (rockets if name in ROCKETS else drives).append(Rocket(x, z, rot, name))
+        if name in ROCKETS:
+            continue
+        if name not in BUILDINGS:
+            if name != FLOOR and not GROUND.search(name):
+                (taken if name.startswith('SoS2_Shuttle') else loose).add((x, z))
+                if name.startswith('ShipPartTurret'):  # chosen by the game, 1 to 5 cells wide
+                    taken.update(occupied(x, z, 0, 5, 5))
+            continue
+        w, h, flags = BUILDINGS[name]
+        cells = occupied(x, z, rot, w, h)
+        if name in (TANK, LARGE_TANK):
+            tanks.append(set(cells))
+        if name == PIPE:
+            piped.update(cells)
+        if 'part' in flags:
+            floor.update(cells)
+        if 'solid' in flags or name in KEEP_FREE:
+            solid.update(cells)
+        if 'closed' in flags:
+            (doors if 'user' in flags else walls).update(cells)
+    for x, z, _, key in design.parts:  # cargo lies in an area
+        size = [int(field(design.symbols[key], tag) or 0) for tag in ('width', 'height')]
+        taken.update((x + i, z + j) for i in range(size[0]) for j in range(size[1]))
+    engines = rockets + drives
+    places = set().union(*(r.cells for r in engines))
+    ship = floor | places
+    old_ship = set(ship)
+    closed = walls | doors | places
+
+    # cells that the vacuum does not reach
+    xs, zs = [c[0] for c in ship | closed], [c[1] for c in ship | closed]
+    space, stack = {(min(xs) - 1, min(zs) - 1)}, [(min(xs) - 1, min(zs) - 1)]
+    while stack:
+        for n in neighbours(stack.pop()):
+            if n not in space and n not in closed and min(xs) - 1 <= n[0] <= max(xs) + 1 and min(zs) - 1 <= n[1] <= max(zs) + 1:
+                space.add(n)
+                stack.append(n)
+    free = floor - solid - walls - places
+    middle = [(min(axis) + max(axis)) / 2 for axis in zip(*ship)]
+
+    hull = [p for p in design.parts if design.names[p[3]] == HULL]
+    paint = [field(design.symbols[p[3]], 'colorDef') for p in hull]
+    paint = max(sorted(set(paint), key=str), key=paint.count) if paint else None
+    parts = [p for p in design.parts if design.names[p[3]] not in ROCKETS]
+    lines = {(p[0], p[1]) for p in parts if design.names[p[3]] == CONDUIT}
+
+    def add(c, name, rot=0, stuff=None, color=None):
+        parts.append((c[0], c[1], rot, design.symbol(name, stuff, color)))
+
+    def add_floor(c):
+        if c not in floor:
+            floor.add(c)
+            add(c, FLOOR)
+
+    def add_line(c):
+        if c not in lines:
+            lines.add(c)
+            add(c, CONDUIT)
+
+    def add_hull(c):
+        add_floor(c)
+        walls.add(c)
+        add(c, HULL, 0, HULL_STUFF, paint)
+        add_line(c)
+
+    def stays_open(cells, free):
+        """everybody can still walk around it"""
+        ring = {n for v in cells for n in neighbours(v) if n in free or n in doors} - cells
+        return len(ring) < 2 or any(ring <= g for g in groups_of((free | doors) - cells))
+
+    def place_for(size, area, free):
+        """the best place for a tank: close to the engines and along the walls"""
+        spots = []
+        for x, z in sorted(area):
+            cells = {(x + i, z + j) for i in range(size) for j in range(size)}
+            if cells <= area and not any(n in doors for v in cells for n in neighbours(v)):
+                stern = min(abs(x - a) + abs(z - b) for r in mine for t in r.thrusters() for a, b in t)
+                spots.append((stern - 1.2 * sum(n not in free for v in cells for n in neighbours(v)), x, z, cells))
+        return next((s[3] for s in sorted(spots, key=lambda s: s[:3]) if stays_open(s[3], free)), None)
+
+    done = []
+    for piece in sorted(groups_of(ship), key=min):
+        mine = [r for r in engines if r.cells & piece]
+        if not mine:
+            continue
+        thrust = sum(len(r.columns) for r in mine)
+        wanted = -(-thrust // THRUST_PER_TANK)
+        fuel = [t for t in tanks if t & piece]
+        new = []
+        inside = (free & piece) - space
+        left, room = set(inside), inside - used - taken
+        while len(fuel) + len(new) < wanted:
+            spot = place_for(2, room - loose, left) or place_for(2, room, left)
+            if not spot:
+                break
+            new.append(spot)
+            left -= new[-1]
+            room -= new[-1]
+        if len(fuel) + len(new) < wanted:
+            spot = place_for(3, inside - used - taken - loose, inside)
+            if spot:
+                new = [spot]
+        back = 0
+        if not fuel and not new and not drives:
+            astern = [r.at(-far, column) for r in mine for far in range(1, THRUSTER_ZONE + 2) for column in range(r.width)]
+            if not any(c in floor or c in solid or c in places for c in astern) and design.whole:
+                back = 1
+                # as many tanks as needed, in the engines in the middle and never in only one of a pair
+                off = {r: abs(sum(r.column(c) for c in r.cells) / len(r.cells) - r.side[0] * middle[0] - r.side[1] * middle[1]) for r in mine}
+                holders = sorted(mine, key=lambda r: (off[r], r.first))
+                while wanted < len(holders) and off[holders[wanted]] - off[holders[wanted - 1]] < 1:
+                    wanted += 1
+                holders = holders[:wanted]
+            else:  # in a ruin it can stand outside
+                spot = place_for(2, (free & piece) - used - taken - loose, free & piece)
+                new = [spot] if spot else []
+        for r in mine:
+            if r.name == JT_DRIVE:
+                continue
+            if len(r.columns) == 1:  # the hull goes on the inner side
+                axis = 0 if r.side[0] else 1
+                r.columns = max(((0,), (1,)), key=lambda c: abs(r.at(0, c[0])[axis] - middle[axis]))
+            area = r.cells | {r.at(-back, column) for column in range(r.width)}
+            stands = set().union(*r.thrusters(back))
+            for t in r.thrusters(back):
+                add(place_of(t, r.rot, 1, 2), THRUSTER, r.rot)
+            if back and r in holders:
+                side = r.columns[0] and r.width - 2
+                tank = {r.at(row, column + side) for row in (1, 2) for column in (0, 1)}
+                new.append(tank)
+                stands |= tank
+            for c in sorted(area):
+                if c in stands:
+                    add_floor(c)
+                    if c in r.cells:
+                        add_line(c)
+                elif c in r.cells or any(n in stands for n in neighbours(c)):
+                    add_hull(c)
+            if back and r in holders:  # tanks are not airtight
+                for c in sorted({n for v in tank for n in neighbours(v)} - floor - ship - area):
+                    add_hull(c)
+            solid |= stands
+        # things that lie or stand where a tank goes move to the next free cell
+        full = set().union(*new)
+        for i, (x, z, rot, key) in enumerate(parts):
+            if (x, z) in full & loose and design.names[key] not in BUILDINGS and design.names[key] != FLOOR and not GROUND.search(design.names[key]):
+                spots = inside - full - taken - loose or inside - full - taken
+                c = min(spots, key=lambda c: (abs(c[0] - x) + abs(c[1] - z), c))
+                loose.add(c)
+                parts[i] = (*c, rot, key)
+        for t in new:
+            size = 3 if len(t) == 9 else 2
+            add(place_of(t, 0, size, size), LARGE_TANK if size == 3 else TANK)
+            for c in t:
+                add_floor(c)
+        # one net for all of them
+        targets = [t for r in mine for t in r.thrusters(back)]
+        fuel += new
+        pipes = []
+        if fuel:
+            net = set(fuel[0]) | (piped & piece)
+            for target in fuel[1:] + targets:
+                cells = way(net, target, floor | piece)
+                if cells is None:
+                    sys.exit('no way for a pipe')
+                pipes += [c for c in cells if c not in target and c not in piped]
+                net |= target | set(cells)
+        for c in dict.fromkeys(pipes):
+            add(c, PIPE)
+        for r in mine:
+            for t in r.thrusters(back):
+                zone = {(c[0] - r.ahead[0] * far, c[1] - r.ahead[1] * far) for c in t for far in range(1, THRUSTER_ZONE + 1)} - t
+                blocked = zone & (floor | solid | walls)
+                if blocked:
+                    done.append('exhaust blocked at %s' % (min(blocked),))
+        done.append((thrust, len(new), len(fuel), back, len(set(pipes))))
+    design.log += done
+    cells = floor | ship
+    design.longer = tuple((max(c[i] for c in cells) - min(c[i] for c in cells)) - (max(c[i] for c in old_ship) - min(c[i] for c in old_ship)) for i in (0, 1))
+    design.parts = parts
+    return True
+
+
+PASSES = [modernize, turn_seats, swap_capacitors, swap_rockets]
 BLOCK = re.compile(r'(<symbolTable>)(.*?)\s*(</symbolTable>.*?<bigString>)(.*?)(</bigString>)', re.S)
 SHIP = re.compile(r'<SaveOurShip2\.ShipDef\b.*?</SaveOurShip2\.ShipDef>', re.S)
 CORE = re.compile(r'<core>.*?</core>', re.S)
@@ -361,16 +633,20 @@ def turn_core(m):
 
 def convert_text(text, log=None):
     def ship(m):
-        core = core_of(m.group(0))
+        core, longer = core_of(m.group(0)), [0, 0]
 
         def replace(block):
-            design = Design(block.group(2), block.group(4), core)
+            design = Design(block.group(2), block.group(4), core, field(m.group(0), 'defName'))
             if not any([p(design) for p in PASSES]):
                 return block.group(0)
+            longer[:] = design.longer
             if log is not None:
                 log.append((field(m.group(0), 'defName'), design))
             return block.group(1) + design.table() + block.group(3) + design.big_string() + block.group(5)
-        return CORE.sub(turn_core, BLOCK.sub(replace, m.group(0)))
+        text = CORE.sub(turn_core, BLOCK.sub(replace, m.group(0)))
+        for tag, more in zip(('sizeX', 'sizeZ'), longer):
+            text = re.sub(r'<%s>\s*(\d+)\s*</%s>' % (tag, tag), lambda size: '<%s>%d</%s>' % (tag, int(size.group(1)) + more, tag), text)
+        return text
     return SHIP.sub(ship, text)
 
 

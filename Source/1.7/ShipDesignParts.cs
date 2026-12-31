@@ -15,9 +15,11 @@ namespace SaveOurShip2
 		private static readonly string[] inHull = { ThingDefOf.HiddenConduit.defName, EP_DefOf.HiddenShipHeatConduit.defName };
 
 		//the water systems are left out if Dubs Bad Hygiene is not there, they only use power without it. All hull of a wreck is wrecked
-		public static IEnumerable<ShipShape> For(ShipDef design, int wreckLevel = 0)
+		public static IEnumerable<ShipShape> For(ShipDef design, int wreckLevel = 0, bool withDrives = true)
 		{
 			IEnumerable<ShipShape> parts = water ? design.parts : design.parts.Where(s => !s.shapeOrDef.StartsWith("Ship_LifeSupport"));
+			if (!withDrives)
+				parts = WithThrusters(parts);
 			return wreckLevel > 2 ? Wrecked(parts) : parts;
 		}
 
@@ -37,6 +39,44 @@ namespace SaveOurShip2
 			return shape.shapeOrDef == TerrainDefOf.Substructure.defName;
 		}
 
+		//Two small thrusters at the stern and hull in place of each JT drive, for players who have not found it yet. The designs have pipes and a tank for them
+		private static IEnumerable<ShipShape> WithThrusters(IEnumerable<ShipShape> parts)
+		{
+			string drive = ResourceBank.ThingDefOf.Ship_Engine_Interplanetary.defName;
+			ShipShape wall = parts.FirstOrDefault(s => s.shapeOrDef == ThingDefOf.GravshipHull.defName);
+			HashSet<IntVec3> floor = parts.Where(IsFloor).Select(s => new IntVec3(s.x, 0, s.z)).ToHashSet();
+			foreach (ShipShape shape in parts)
+			{
+				if (shape.shapeOrDef != drive)
+				{
+					yield return shape;
+					continue;
+				}
+				IntVec3 center = new IntVec3(shape.x, 0, shape.z);
+				IntVec3 ahead = shape.rot.FacingCell;
+				IntVec3 side = shape.rot.RighthandCell;
+				for (int column = -1; column <= 1; column++)
+				{
+					for (int row = -1; row <= 1; row++)
+					{
+						IntVec3 c = center + side * column + ahead * row;
+						if (floor.Add(c))
+							yield return Part(TerrainDefOf.Substructure.defName, c, Rot4.North);
+						yield return Part(ThingDefOf.HiddenConduit.defName, c, Rot4.North);
+						if (column == 0 || row == 1)
+							yield return Part(ThingDefOf.GravshipHull.defName, c, Rot4.North, ThingDefOf.Plasteel.defName, wall.colorDef);
+						else if (row == -1)
+							yield return Part(EP_DefOf.SmallThruster.defName, c, shape.rot);
+					}
+				}
+			}
+		}
+
+		private static ShipShape Part(string def, IntVec3 c, Rot4 rot, string stuff = null, string color = null)
+		{
+			return new ShipShape { shapeOrDef = def, stuff = stuff, x = c.x, z = c.z, rot = rot, colorDef = color };
+		}
+
 		//wrecked walls and doors have their own floor, there are no conduits in them and nothing hangs on them
 		private static IEnumerable<ShipShape> Wrecked(IEnumerable<ShipShape> parts)
 		{
@@ -51,7 +91,7 @@ namespace SaveOurShip2
 			}
 		}
 
-		private static readonly HashSet<string> oldParts = new HashSet<string> { "ShipHullTile", "Ship_Beam", "ShipPilotSeatMini", "ShipCapacitor", "ShipCapacitorSmall" };
+		private static readonly HashSet<string> oldParts = new HashSet<string> { "ShipHullTile", "Ship_Beam", "ShipPilotSeatMini", "ShipCapacitor", "ShipCapacitorSmall", "Ship_Engine_Small", "Ship_Engine" };
 
 		//ships of other mods can still be made of parts that this version does not have
 		public static void FindOldParts()

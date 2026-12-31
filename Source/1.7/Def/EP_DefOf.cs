@@ -10,6 +10,7 @@ namespace SaveOurShip2
 		public static ThingDef PilotConsole;
 		public static ThingDef Autodoor;
 		public static ThingDef HiddenShipHeatConduit;
+		public static ThingDef SmallThruster;
 		[MayRequire("vanillaexpanded.gravship")]
 		public static ThingDef VGE_PilotCockpit;
 		[MayRequire("vanillaexpanded.gravship")]

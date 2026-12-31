@@ -13,7 +13,7 @@
                 <compClass>SaveOurShip2.CompThrusterTrail</compClass>
                 <thrust>1</thrust>
                 <fuelUse>1</fuelUse>
-                <mass>360</mass>
+                <mass>270</mass>
                 <takeOff>true</takeOff>
             </li>
         </value>
