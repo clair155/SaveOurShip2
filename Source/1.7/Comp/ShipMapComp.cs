@@ -54,6 +54,9 @@ namespace SaveOurShip2
 		public int[] grid;
 		public bool heatGridDirty;
 		public bool breathableZoneDirty;
+		public bool redrawMap; //a whole ship was moved
+		public HashSet<IntVec3> changedPipeCells = new HashSet<IntVec3>(); //their pictures link to other parts of the heat net
+		public int floorVersion; //goes up when a grav engine can reach other cells than before
 		public bool loaded = false;
 
 		// Bed -> bool is breathable for fast access when rendering sleeping pawns with or without helmet
@@ -101,6 +104,53 @@ namespace SaveOurShip2
 			{
 				return;
 			}
+			if (heatGridDirty)
+				RebuildHeatNets();
+			else
+			{
+				foreach (ShipHeatNet net in cachedNets) //any lost part stops venting
+					net.venting = false;
+			}
+
+			if (map.IsSOS2Space())
+				RebuildBreathableZone();
+
+			if (redrawMap || !loaded)
+			{
+				base.map.mapDrawer.WholeMapChanged(MapMeshFlagDefOf.Buildings);
+				base.map.mapDrawer.WholeMapChanged(MapMeshFlagDefOf.Things);
+			}
+			else
+				RedrawPipes();
+			changedPipeCells.Clear();
+			redrawMap = false;
+			heatGridDirty = false;
+			breathableZoneDirty = false;
+			loaded = true;
+			if (Find.TickManager.TicksGame > RoofUpdateTick + RoofUpdateInterval)
+			{
+				ClearRoofCache();
+			}
+		}
+		private void RedrawPipes()
+		{
+			foreach (IntVec3 cell in changedPipeCells)
+			{
+				map.mapDrawer.MapMeshDirty(cell, MapMeshFlagDefOf.Buildings | MapMeshFlagDefOf.Things);
+				foreach (IntVec3 dir in GenAdj.CardinalDirections)
+				{
+					if (!(cell + dir).InBounds(map))
+						continue;
+					foreach (Thing thing in (cell + dir).GetThingList(map)) //a big building is drawn where its center is, that can be another section
+					{
+						if (thing.def.size.Area > 1 && thing.TryGetComp<CompShipHeat>() != null)
+							map.mapDrawer.MapMeshDirty(thing.Position, MapMeshFlagDefOf.Buildings | MapMeshFlagDefOf.Things);
+					}
+				}
+			}
+		}
+		private void RebuildHeatNets()
+		{
 			//Log.Message("Recaching all heatnets");
 			//temp save heat to sinks
 			foreach (ShipHeatNet net in cachedNets)
@@ -128,19 +178,6 @@ namespace SaveOurShip2
 				list.Add(net);
 			}
 			cachedNets = list;
-
-			if (map.IsSOS2Space())
-				RebuildBreathableZone();
-
-			base.map.mapDrawer.WholeMapChanged(MapMeshFlagDefOf.Buildings);
-			base.map.mapDrawer.WholeMapChanged(MapMeshFlagDefOf.Things);
-			heatGridDirty = false;
-			breathableZoneDirty = false;
-			loaded = true;
-			if (Find.TickManager.TicksGame > RoofUpdateTick + RoofUpdateInterval)
-			{
-				ClearRoofCache();
-			}
 		}
 		//crew of other factions only opens outer doors if outside or with EVA when player is present
 		public bool CanLeaveShip(Pawn pawn)

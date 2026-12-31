@@ -3448,6 +3448,7 @@ namespace SaveOurShip2
 
 			//heat
 			targetMap.GetComponent<ShipMapComp>().heatGridDirty = true;
+			targetMap.GetComponent<ShipMapComp>().redrawMap = true;
 
 			// The source map might be destroyed before
 			if (!sourceMap.Disposed)
@@ -4255,6 +4256,7 @@ namespace SaveOurShip2
 				}
 			}
 			map.GetComponent<ShipMapComp>().heatGridDirty = true;
+			map.GetComponent<ShipMapComp>().redrawMap = true;
 		}
 		public static bool CompatibleWithShipLoad(ScenPart item)
 		{

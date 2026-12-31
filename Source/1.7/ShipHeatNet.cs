@@ -168,6 +168,7 @@ namespace SaveOurShip2
 					if (Depletion <= 0)
 					{
 						depletionDirty = false;
+						depletionRatio = 0;
 						return Depletion = 0;
 					}
 					depletionRatio = Mathf.Clamp(Depletion / StorageCapacityRaw, 0, 1);

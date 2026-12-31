@@ -968,6 +968,12 @@ namespace SaveOurShip2
 		{
 			return (ThingComp)b.GetComp<CompOxygenPusher>() ?? b.GetComp<VanillaGravshipExpanded.CompResourceTrader_OxygenPusher>();
 		}
+		//a part without floor connects cells for the grav engine
+		private void PartChanged(Building b)
+		{
+			if (b.OccupiedRect().Any(c => c.InBounds(Map) && !AddPartsWithoutFloor.HasFloor(c, Map)))
+				mapComp.floorVersion++;
+		}
 		public void AddToCache(Building b)
 		{
 			if (Buildings.Add(b))
@@ -988,6 +994,7 @@ namespace SaveOurShip2
 							Area.Add(v);
 							AreaDestroyed.Remove(v);
 						}
+						PartChanged(b);
 						if (part.Props.isPlating)
 						{
 							Mass += platingWeightMultiplier;
@@ -1116,6 +1123,7 @@ namespace SaveOurShip2
 					if (b.def.building.shipPart)
 					{
 						Parts.Remove(b);
+						PartChanged(b);
 						if (part.Props.isPlating)
 						{
 							Mass -= platingWeightMultiplier;

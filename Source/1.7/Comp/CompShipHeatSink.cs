@@ -67,7 +67,7 @@ namespace SaveOurShip2
 		{
 			base.PostExposeData();
 			//save heat to sinks on save, value clamps
-			if (myNet != null && Scribe.mode == LoadSaveMode.Saving)
+			if (myNet != null && myNet.Sinks.Contains(this) && Scribe.mode == LoadSaveMode.Saving) //without a net it has its own heat, for example on the way as a gravship
 			{
 				heatStored = Props.heatCapacity * myNet.RatioInNetworkRaw;
 				depletion = Props.heatCapacity * myNet.DepletionRatio;

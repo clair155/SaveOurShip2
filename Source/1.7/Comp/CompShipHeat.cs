@@ -116,6 +116,7 @@ namespace SaveOurShip2
 			//td change to check for adj nets, perform merges
 			mapComp.cachedPipes.Add(this);
 			mapComp.heatGridDirty = true;
+			mapComp.changedPipeCells.AddRange(parent.OccupiedRect().Cells);
 		}
 		public override void PostDeSpawn(Map map, DestroyMode mode = DestroyMode.Vanish)
 		{
@@ -128,6 +129,7 @@ namespace SaveOurShip2
 			//td change to check for adj nets, if at end of line simple remove, else regen
 			mapComp.cachedPipes.Remove(this);
 			mapComp.heatGridDirty = true;
+			mapComp.changedPipeCells.AddRange(parent.OccupiedRect().Cells);
 		}
 		public override void PostExposeData()
 		{

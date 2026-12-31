@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
@@ -116,7 +117,7 @@ namespace SaveOurShip2
 			}
 		}
 
-		private static bool HasFloor(IntVec3 cell, Map map)
+		public static bool HasFloor(IntVec3 cell, Map map)
 		{
 			return map.terrainGrid.FoundationAt(cell)?.IsSubstructure ?? false;
 		}
@@ -136,6 +137,95 @@ namespace SaveOurShip2
 					open.Enqueue(cell + dir);
 			}
 			return added;
+		}
+	}
+
+	//every link that a part gets or loses makes the engine search all its cells again, on a big ship many times for one lost wall.
+	//The cells only change with the floor, the parts without floor and the size of the grav field
+	[HarmonyPatch(typeof(Building_GravEngine), "UpdateSubstructureIfNeeded")]
+	public static class KeepConnectedSubstructure
+	{
+		private class Search
+		{
+			public ShipMapComp mapComp;
+			public int floorVersion;
+			public IntVec3 position;
+			public SpaceShipCache ship;
+			public int shipCells;
+			public int support;
+			public bool drawn;
+		}
+		private static readonly ConditionalWeakTable<Building_GravEngine, Search> searches = new ConditionalWeakTable<Building_GravEngine, Search>();
+
+		public static void Forget(Building_GravEngine engine)
+		{
+			searches.Remove(engine);
+		}
+		//all cells of the engine, without the limit of the grav field
+		public static HashSet<IntVec3> AllCells(Building_GravEngine engine)
+		{
+			return engine.substructureDirty && StillValid(engine, out _) ? engine.allConnectedSubstructure : engine.AllConnectedSubstructureNoRegen;
+		}
+		private static bool StillValid(Building_GravEngine engine, out Search search)
+		{
+			if (!engine.Spawned || !searches.TryGetValue(engine, out search))
+			{
+				search = null;
+				return false;
+			}
+			if (search.mapComp.map != engine.Map || search.floorVersion != search.mapComp.floorVersion || search.position != engine.Position)
+				return false;
+			SpaceShipCache ship = ShipInteriorMod2.GetShipFromGrav(engine);
+			return search.ship == ship && search.shipCells == (ship?.Area.Count ?? 0);
+		}
+
+		[HarmonyPriority(Priority.First)] //others draw the ship again when the engine is dirty
+		public static void Prefix(Building_GravEngine __instance, bool regenerateSectionLayers, out int? __state)
+		{
+			__state = null;
+			if (!__instance.substructureDirty || !__instance.Spawned)
+				return;
+			__instance.substructureDirty = false; //before the support is counted, same as in the search
+			int support = (int)__instance.GetStatValue(StatDefOf.SubstructureSupport);
+			if (StillValid(__instance, out Search search) && search.support == support && (search.drawn || !regenerateSectionLayers))
+				return;
+			__instance.substructureDirty = true;
+			__state = support; //after the search other extenders can be in the field, then the next search gives more cells
+		}
+		public static void Postfix(Building_GravEngine __instance, bool regenerateSectionLayers, int? __state)
+		{
+			if (__state == null)
+				return;
+			Forget(__instance);
+			ShipMapComp mapComp = __instance.Map?.GetComponent<ShipMapComp>();
+			if (__instance.substructureDirty || mapComp == null)
+				return;
+			SpaceShipCache ship = ShipInteriorMod2.GetShipFromGrav(__instance);
+			searches.Add(__instance, new Search
+			{
+				mapComp = mapComp,
+				floorVersion = mapComp.floorVersion,
+				position = __instance.Position,
+				ship = ship,
+				shipCells = ship?.Area.Count ?? 0,
+				support = __state.Value,
+				drawn = regenerateSectionLayers
+			});
+		}
+	}
+	[HarmonyPatch]
+	public static class FloorChanged
+	{
+		public static IEnumerable<MethodBase> TargetMethods()
+		{
+			yield return AccessTools.Method(typeof(SubstructureGrid), "MarkDirty");
+			yield return AccessTools.Method(typeof(TerrainGrid), "RemoveGravshipTerrainUnsafe");
+		}
+		public static void Postfix(Map ___map)
+		{
+			ShipMapComp mapComp = ___map.GetComponent<ShipMapComp>();
+			if (mapComp != null) //not while the map is made
+				mapComp.floorVersion++;
 		}
 	}
 
@@ -280,6 +370,7 @@ namespace SaveOurShip2
 				ShipInFlight.End(gravship.Engine);
 				targetMapComp.Ship = null;
 				targetMapComp.heatGridDirty = true;
+				targetMapComp.redrawMap = true;
 				targetMapComp.EngineRot = -1; //the ship can have a new direction
 				ShipInteriorMod2.ResetMoveFlags();
 				VGECompat.CountGravEngines();
@@ -730,27 +821,16 @@ namespace SaveOurShip2
 	[HarmonyPatch(typeof(CompAffectedByFacilities), "CanLinkTo")]
 	public static class FixMultiEnginesBug
 	{
-		private static Building_GravEngine relinked;
-		private static HashSet<IntVec3> relinkedCells;
-
-		//with every new link the engine forgets its cells. They are searched once for all links, on a big ship with many parts that takes a while
 		public static void Relink(Building_GravEngine engine)
 		{
+			KeepConnectedSubstructure.Forget(engine);
 			engine.ForceSubstructureDirty();
-			relinkedCells = engine.AllConnectedSubstructureNoRegen;
-			relinked = engine;
-			try
-			{
-				engine.AffectedByFacilities.Notify_ThingChanged();
-			}
-			finally
-			{
-				relinked = null;
-			}
+			KeepConnectedSubstructure.AllCells(engine); //while the extenders are still linked, or the grav field shrinks
+			engine.AffectedByFacilities.Notify_ThingChanged();
 		}
 		public static bool Prefix(CompAffectedByFacilities __instance, Thing facility, ref bool __result)
 		{
-			if (__instance.parent is Building_GravEngine engine && !(engine == relinked ? relinkedCells : engine.AllConnectedSubstructureNoRegen).Contains(facility.Position))
+			if (__instance.parent is Building_GravEngine engine && !KeepConnectedSubstructure.AllCells(engine).Contains(facility.Position))
 			{
 				__result = false;
 				return false;
