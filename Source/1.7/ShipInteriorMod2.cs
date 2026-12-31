@@ -399,10 +399,8 @@ namespace SaveOurShip2
 				{ResourceBank.ThingDefOf.Ship_BeamArchotech, ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
 				{ThingDef.Named("Ship_BeamMech_Unpowered"), ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
 				{ThingDef.Named("Ship_BeamArchotech_Unpowered"), ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
-				{ThingDef.Named("ShipInside_SolarGenerator"), ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
 				{ThingDef.Named("ShipInside_SolarGeneratorMech"), ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
 				{ThingDef.Named("ShipInside_SolarGeneratorArchotech"), ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
-				{ThingDef.Named("ShipInside_PassiveVent"), ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
 				{ThingDef.Named("ShipInside_PassiveVentMechanoid"), ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
 				{ThingDef.Named("ShipInside_PassiveVentArchotech"), ResourceBank.ThingDefOf.Ship_Beam_Wrecked},
 				{ThingDef.Named("ShipAirlockMech"), ResourceBank.ThingDefOf.ShipAirlockWrecked},
@@ -412,8 +410,6 @@ namespace SaveOurShip2
 			};
 			archoConversions = new Dictionary<ThingDef, ThingDef>()
 			{
-				{ThingDef.Named("ShipInside_SolarGenerator"), ThingDef.Named("ShipInside_SolarGeneratorArchotech")},
-				{ThingDef.Named("ShipInside_PassiveVent"), ThingDef.Named("ShipInside_PassiveVentArchotech")},
 				{ThingDef.Named("Ship_BeamMech_Unpowered"), ThingDef.Named("Ship_BeamArchotech_Unpowered")},
 				{ResourceBank.ThingDefOf.Ship_BeamMech, ResourceBank.ThingDefOf.Ship_BeamArchotech},
 				{ThingDef.Named("Ship_Corner_OneOne_Mech"), ThingDef.Named("Ship_Corner_Archo_OneOne")},
@@ -1107,7 +1103,7 @@ namespace SaveOurShip2
 				}
 			}
 			PaintSingleShipMap(map, shipDef, fac, wreckLevel);
-			PostGenerateShipDef(map, fac, clearArea, area, planters);
+			PostGenerateShipDef(map, fac, clearArea, area, planters, wreckLevel < 3);
 		}
 		public static void GenerateFleet(float CR, Map map, PassingShip passingShip, Faction fac, Lord lord, out List<Building> cores, bool shipActive = true, bool clearArea = false, int wreckLevel = 0, NavyDef navyDef = null)
 		{
@@ -1235,7 +1231,7 @@ namespace SaveOurShip2
 				}
 				i++;
 			}
-			PostGenerateShipDef(map, fac, clearArea, area, planters);
+			PostGenerateShipDef(map, fac, clearArea, area, planters, wreckLevel < 3);
 		}
 
 		private static Dictionary<string, string> odysseyPartsReplacements = null;
@@ -2181,7 +2177,7 @@ namespace SaveOurShip2
 
 			}
 		}
-		public static void PostGenerateShipDef(Map map, Faction fac, bool clearArea, List<IntVec3> shipArea, List<Thing> planters)
+		public static void PostGenerateShipDef(Map map, Faction fac, bool clearArea, List<IntVec3> shipArea, List<Thing> planters, bool withAir = true)
 		{
 			//HashSet<Room> validRooms = new HashSet<Room>();
 			map.regionAndRoomUpdater.RebuildAllRegionsAndRooms();
@@ -2248,6 +2244,16 @@ namespace SaveOurShip2
 
 			foreach (Room r in map.regionGrid.allRooms.Where(r => !r.TouchesMapEdge))
 				r.Temperature = 21;
+
+			foreach (Thing panel in map.listerThings.ThingsOfDef(VanillaGravshipExpanded.VGEDefOf.VGE_SolarPanelling))
+				ShipDesignParts.OpenRoofOver(panel);
+
+			//the oxygen pumps only keep the air, they are too slow to fill a ship
+			if (withAir && map.Biome.inVacuum)
+			{
+				foreach (Room r in shipArea.Select(c => c.GetRoom(map)).Where(r => r != null && !r.ExposedToSpace).Distinct())
+					r.Vacuum = 0f;
+			}
 
 			foreach (Thing t in planters)
 			{

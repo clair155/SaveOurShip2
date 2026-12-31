@@ -4972,7 +4972,7 @@ namespace SaveOurShip2
 					__result = t.Rotation != rot.Opposite;
 					return;
 				}
-				if (t.def.defName == "ShipInside_SolarGenerator" || t.def.defName == "ShipInside_SolarGeneratorMech" || t.def.defName == "ShipInside_SolarGeneratorArchotech")
+				if (t.def.defName == "ShipInside_SolarGeneratorMech" || t.def.defName == "ShipInside_SolarGeneratorArchotech")
 				{
 					__result = t.Rotation != rot;
 					return;

@@ -109,7 +109,7 @@ namespace SaveOurShip2
 						t.TryGetComp<CompAttachBase>().attachments.Clear();
 					}*/
 					CompTempControl tempComp = t.TryGetComp<CompTempControl>();
-                    if (tempComp != null) // ShipInside_PassiveVent or ShipInside_PassiveVentMechanoid atm, maintain temp and "use power" 
+                    if (tempComp != null) // ShipInside_PassiveVentMechanoid atm, maintain temp and "use power" 
                     {
 						replacement.TryGetComp<CompTempControl>().TargetTemperature = tempComp.TargetTemperature;
                         ((Building_ShipVent)replacement).heatWithPower = ((Building_ShipVent)t).heatWithPower;

@@ -29,7 +29,7 @@ namespace SaveOurShip2
 				if (i < 4 && (loc2.Impassable(map) || !loc2.InBounds(map)))
 					return (AcceptanceReport)TranslatorFormattedStringExtensions.Translate("MustPlaceSolarShipWithFreeSpaces");
 				Building b = loc2.GetFirstBuilding(Find.CurrentMap);
-				if (b != null && (b.def == ResourceBank.ThingDefOf.ShipInside_SolarGenerator) && b.Rotation == rot.Opposite)
+				if (b != null && b.TryGetComp<CompPowerPlantSolarShip>() != null && b.Rotation == rot.Opposite)
 					return (AcceptanceReport)TranslatorFormattedStringExtensions.Translate("MustPlaceCoolerWithFreeSpaces");
 			}
 			return (AcceptanceReport)true;

@@ -41,18 +41,20 @@ namespace SaveOurShip2
 			Thing core = ThingMaker.MakeThing(ThingDef.Named("Space_Satellite_Core"));
 			core.SetFaction(Faction.OfMechanoids);
 			GenSpawn.Spawn(core, c, map);
-			Thing solar = ThingMaker.MakeThing(ResourceBank.ThingDefOf.ShipInside_SolarGenerator);
-			solar.SetFaction(Faction.OfMechanoids);
-			GenSpawn.Spawn(solar, new IntVec3(c.x + radius, 0, c.z), map);
-			solar.Rotation = Rot4.West;
-			solar = ThingMaker.MakeThing(ResourceBank.ThingDefOf.ShipInside_SolarGenerator);
-			solar.SetFaction(Faction.OfMechanoids);
-			GenSpawn.Spawn(solar, new IntVec3(c.x - radius, 0, c.z), map);
-			solar.Rotation = Rot4.East;
-			solar = ThingMaker.MakeThing(ResourceBank.ThingDefOf.ShipInside_SolarGenerator);
-			solar.SetFaction(Faction.OfMechanoids);
-			GenSpawn.Spawn(solar, new IntVec3(c.x, 0, c.z+radius), map);
-			solar.Rotation = Rot4.South;
+			foreach (IntVec3 side in new[] { IntVec3.East, IntVec3.West, IntVec3.North })
+			{
+				for (int i = 1; i <= 3; i++)
+				{
+					IntVec3 vec = c + side * (radius + i);
+					if (!vec.InBounds(map) || vec.GetFirstBuilding(map) != null)
+						break;
+					ShipFloor.Put(map, vec);
+					Thing panel = ThingMaker.MakeThing(VanillaGravshipExpanded.VGEDefOf.VGE_SolarPanelling);
+					panel.SetFaction(Faction.OfMechanoids);
+					GenSpawn.Spawn(panel, vec, map);
+					map.roofGrid.SetRoof(vec, null); //the panels need the sun
+				}
+			}
 			GenSpawn.Spawn(ThingMaker.MakeThing(EP_DefOf.Autodoor, ThingDefOf.Plasteel), new IntVec3(c.x, 0, c.z - radius), map);
 		}
 	}

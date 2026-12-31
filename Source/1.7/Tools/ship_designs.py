@@ -11,6 +11,9 @@ The parts that RimWorld, Odyssey and Vanilla Gravship Expanded have too are gone
   ShipCapacitorSmall, ShipCapacitor -> gravship capacitors in the same place and next to it, for about the same energy. Batteries if there is no room for one
   Ship_Engine_Small, Ship_Engine -> one or two small thrusters at the stern of the old place, gravship hull in the rest of it,
                                    and astrofuel tanks with pipes. The stern gets one cell longer if there is no room for a tank
+  ShipInside_PassiveVent        -> gravship hull with an oxygen pump on the inner side, oxygen tanks and pipes. The tank gets a bulge in the hull if there
+                                   is no room for it inside, but the smallest ships have no pumps then (rooms start with air). Start ships and stations get heaters
+  ShipInside_SolarGenerator     -> gravship hull with solar panelling on the three cells outside where it was folded out
 
 Run it again after new designs came from upstream (take their version of a file in a merge conflict).
 Designs that are converted already do not change.
@@ -51,6 +54,12 @@ JT_DRIVE = 'Ship_Engine_Interplanetary'  # the game puts two small thrusters in 
 THRUSTER, THRUSTER_ZONE = 'SmallThruster', 5
 TANK, LARGE_TANK, PIPE = 'ChemfuelTank', 'LargeChemfuelTank', 'VGE_HiddenAstrofuelPipe'
 THRUST_PER_TANK = 8  # the rocket engines had 100 fuel for each
+VENT, PUMP, OXYGEN_TANK, OXYGEN_PIPE, HEATER = 'ShipInside_PassiveVent', 'OxygenPump', 'VGE_SmallOxygenTank', 'VGE_HiddenOxygenPipe', 'Heater'
+PUMPS_PER_TANK = 10
+SMALL_SHIP = 9  # so many pumps are not worth a bulge in the hull for a tank
+SOLAR_WALL, PANEL, PANELS = 'ShipInside_SolarGenerator', 'VGE_SolarPanelling', 3
+HEATED = re.compile('StartShip|StartSite|Station|0$|AfterlifeVault')  # people live there for a long time
+CELLS_PER_HEATER = 80
 # where the user of a building stands
 USED_FROM = {
     'AncientCryptosleepCasket': (1, 0), 'ArchoRecycler': (0, -1), 'BiofuelRefinery': (0, -1), 'Campfire': (0, -1), 'CommsConsole': (0, 2), 'CrittersleepCasket': (0, 1),
@@ -79,6 +88,8 @@ BUILDINGS.update({
     'ShipPilotSeatMini': (3, 1, frozenset(('solid', 'power'))),
     'ShipCapacitorSmall': (1, 2, frozenset(('solid', 'power'))),
     'ShipCapacitor': (3, 5, frozenset(('solid', 'power'))),
+    VENT: (1, 1, frozenset(('part', 'closed', 'solid', 'power'))),
+    SOLAR_WALL: (1, 1, frozenset(('part', 'closed', 'solid', 'power'))),
 })
 BUILDINGS.update({k: (*size, frozenset(('part', 'closed'))) for k, size in CORNERS.items()})
 
@@ -107,6 +118,7 @@ class Design:
     def __init__(self, symbol_table, big_string, core=None, name=''):
         self.core = core  # the main bridge (x, z, rot, name), it is not one of the parts
         self.blueprint = name.startswith('BP')
+        self.heated = bool(HEATED.match(name))
         self.whole = not name.startswith('StartSite')  # those are ruins
         self.longer = (0, 0)
         self.symbols = {}
@@ -607,7 +619,248 @@ def swap_rockets(design):
     return True
 
 
-PASSES = [modernize, turn_seats, swap_capacitors, swap_rockets]
+def connected(cells, area, without):
+    """there is a way between all of them. Stops as soon as it is clear"""
+    left, queue = set(cells), [min(cells)]
+    seen = set(queue)
+    for c in queue:
+        left.discard(c)
+        if not left:
+            return True
+        for n in neighbours(c):
+            if n in area and n not in without and n not in seen:
+                seen.add(n)
+                queue.append(n)
+    return False
+
+
+class Layout:
+    """what is where in a design"""
+
+    def __init__(self, design):
+        self.floor, self.solid, self.doors, self.walls, self.taken, self.loose, self.used = set(), set(), set(), set(), set(), set(), set()
+        self.cells = {}  # of every building
+        for x, z, rot, name in [(x, z, rot, design.names[key]) for x, z, rot, key in design.parts] + ([design.core] if design.core else []):
+            if name == FLOOR:
+                self.floor.add((x, z))
+            if name in USED_FROM:
+                self.used.add(tuple(map(sum, zip((x, z), turned(USED_FROM[name], rot)))))
+            if name not in BUILDINGS:
+                if name != FLOOR and not GROUND.search(name):
+                    (self.taken if name.startswith('SoS2_Shuttle') else self.loose).add((x, z))
+                    if name.startswith('ShipPartTurret'):  # chosen by the game, 1 to 5 cells wide
+                        self.taken.update(occupied(x, z, 0, 5, 5))
+                continue
+            w, h, flags = BUILDINGS[name]
+            cells = occupied(x, z, rot, w, h)
+            self.cells.setdefault(name, []).append((x, z, rot, cells))
+            if 'part' in flags:
+                self.floor.update(cells)
+            if 'solid' in flags or name in KEEP_FREE:
+                self.solid.update(cells)
+            if 'closed' in flags:
+                (self.doors if 'user' in flags else self.walls).update(cells)
+        for x, z, _, key in design.parts:  # cargo lies in an area
+            size = [int(field(design.symbols[key], tag) or 0) for tag in ('width', 'height')]
+            self.taken.update((x + i, z + j) for i in range(size[0]) for j in range(size[1]))
+        closed = self.walls | self.doors
+        everything = self.floor | closed
+        xs, zs = [c[0] for c in everything], [c[1] for c in everything]
+        # cells that the vacuum reaches
+        x0, x1, z0, z1 = min(xs) - 1, max(xs) + 1, min(zs) - 1, max(zs) + 1
+        self.space, stack = {(x0, z0)}, [(x0, z0)]
+        while stack:
+            for n in neighbours(stack.pop()):
+                if n not in self.space and n not in closed and x0 <= n[0] <= x1 and z0 <= n[1] <= z1:
+                    self.space.add(n)
+                    stack.append(n)
+        self.rooms = groups_of(self.floor - closed - self.space)
+
+    def outside(self, c):
+        return c in self.space or c not in self.floor and c not in self.walls and c not in self.doors
+
+    def spot(self, size, area, blocked, near=()):
+        """the best free place in an area: along the walls, close to some cells, and everybody can still walk around it"""
+        free = area - self.solid
+        room = free - self.used - self.taken - blocked
+        for left in (room - self.loose, room):
+            spots = []
+            for x, z in sorted(left):
+                cells = {(x + i, z + j) for i in range(size) for j in range(size)}
+                if cells <= left and not any(n in self.doors for v in cells for n in neighbours(v)):
+                    far = min((abs(x - a) + abs(z - b) for a, b in near), default=0)
+                    spots.append((far * 0.2 - 1.2 * sum(n not in free for v in cells for n in neighbours(v)), x, z, cells))
+            for _, _, _, cells in sorted(spots, key=lambda s: s[:3]):
+                ring = {n for v in cells for n in neighbours(v) if n in free or n in self.doors} - cells
+                if len(ring) < 2 or connected(ring, free | self.doors, cells):
+                    return cells
+            if size == 1:
+                break  # a heater does not move things
+        return None
+
+
+    def bulge(self, piece, exhaust):
+        """a place for a tank outside, in the deepest notch of the hull and near the middle"""
+        ship = self.floor | self.walls | self.doors
+        limits = [(min(axis), max(axis)) for axis in zip(*ship)]
+        middle = [sum(axis) / 2 for axis in limits]
+        ports = {(c[0] + i, c[1] + j) for c in self.doors if any(n in self.space for n in neighbours(c)) for i in range(-4, 5) for j in range(-4, 5)}
+        blocked = self.solid | self.taken | self.used | self.loose | exhaust | ports
+        spots = []
+        for x, z in {(c[0] + i, c[1] + j) for c in self.walls & piece for i in range(-2, 2) for j in range(-2, 2)}:
+            cells = {(x + i, z + j) for i in range(2) for j in range(2)}
+            ring = {n for v in cells for n in neighbours(v)} - cells
+            touching = ring & self.walls
+            if len(touching) < 2 or any(v in blocked or v in ship for v in cells) or any(v in blocked or v in ship for v in ring - touching):
+                continue
+            longer = sum(not limits[i][0] <= v[i] <= limits[i][1] for v in ring for i in (0, 1))
+            spots.append((longer - 2 * len(touching) + 0.1 * min(abs(x + 0.5 - middle[0]), abs(z + 0.5 - middle[1])), x, z, cells))
+        return min(spots, key=lambda s: s[:3])[3] if spots else None
+
+
+def swap_vents(design):
+    """the vents and the solar generators in the walls"""
+    if not {VENT, SOLAR_WALL}.intersection(design.names[p[3]] for p in design.parts):
+        return False
+    lay = Layout(design)
+    before = lay.floor | lay.walls | lay.doors
+    power = {c for name, places in lay.cells.items() if 'power' in BUILDINGS[name][2] for t in places for c in t[3]}
+    paint = {(p[0], p[1]): field(design.symbols[p[3]], 'colorDef') for p in design.parts if design.names[p[3]] == HULL}
+    colors = list(paint.values())
+    common = max(sorted(set(colors), key=str), key=colors.count) if colors else None
+    plated, lines, pipes = ({(p[0], p[1]) for p in design.parts if design.names[p[3]] == name} for name in (FLOOR, CONDUIT, HEAT_CONDUIT))
+    exhaust = set()
+    for name in (THRUSTER, JT_DRIVE, 'Ship_Engine_Large', 'Ship_Engine_Interplanetary_Large'):
+        for x, z, rot, cells in lay.cells.get(name, ()):
+            exhaust.update((c[0] - FACING[rot][0] * far, c[1] - FACING[rot][1] * far) for c in cells for far in range(1, THRUSTER_ZONE + 3))
+    result = []
+
+    def add(c, name, rot=0, stuff=None, color=None):
+        result.append((c[0], c[1], rot, design.symbol(name, stuff, color)))
+
+    def add_floor(c):
+        if c not in plated:
+            plated.add(c)
+            lay.floor.add(c)
+            add(c, FLOOR)
+
+    pumps, panels, short = [], [], 0
+    for part in design.parts:
+        x, z, rot, key = part
+        c, name = (x, z), design.names[key]
+        if name not in (VENT, SOLAR_WALL):
+            result.append(part)
+            continue
+        add_floor(c)
+        near = [paint[n] for n in neighbours(c) if n in paint]
+        add(c, HULL, 0, HULL_STUFF, field(design.symbols[key], 'colorDef') or (max(sorted(set(near), key=str), key=near.count) if near else common))
+        if c not in lines:
+            lines.add(c)
+            add(c, CONDUIT)
+        if c not in pipes:
+            pipes.add(c)
+            add(c, HEAT_CONDUIT)
+        ahead = FACING[rot]
+        if name == VENT:
+            pumps.append(((x + ahead[0], z + ahead[1]), (rot + 2) % 4))  # it faces the wall that it hangs on
+            continue
+        for far in range(1, PANELS + 1):
+            v = (x - ahead[0] * far, z - ahead[1] * far)
+            if not lay.outside(v) or v in lay.solid or v in exhaust or v in lay.taken or v in lay.used:
+                short += PANELS + 1 - far
+                break
+            lay.solid.add(v)
+            panels.append(v)
+    for v in panels:
+        add_floor(v)
+        add(v, PANEL)
+
+    # one net of oxygen for each part of the ship that is in one piece
+    dropped, tanks, bulges, heaters = 0, 0, 0, 0
+    whole = lay.floor | lay.walls | lay.doors
+    vented = [room for room in lay.rooms if any(c in room for c, _ in pumps)]
+    for piece in sorted(groups_of(whole), key=min):
+        mine = sorted({(c, rot) for c, rot in pumps if c in piece and any(c in room for room in vented)})
+        if not mine:
+            continue
+        wanted, new = -(-len(mine) // PUMPS_PER_TANK), []
+        have = [set(t[3]) for t in lay.cells.get(OXYGEN_TANK, ()) if t[3][0] in piece]
+        area = set().union(*(room for room in lay.rooms if room <= piece))
+        while len(have) + len(new) < wanted:
+            t = lay.spot(2, area, {c for c, _ in mine}, [c for c, _ in mine])
+            if not t:
+                break
+            new.append(t)
+            lay.solid |= t
+        if not have and not new and len(mine) > SMALL_SHIP:
+            t = lay.bulge(piece, exhaust)
+            if t:
+                new.append(t)
+                lay.solid |= t
+                bulges += 1
+                for c in sorted(t):
+                    add_floor(c)
+                for c in sorted({n for v in t for n in neighbours(v)} - t - lay.walls - lay.doors):  # tanks are not airtight
+                    add_floor(c)
+                    lay.walls.add(c)
+                    lay.solid.add(c)
+                    add(c, HULL, 0, HULL_STUFF, common)
+                piece = piece | {n for v in t for n in neighbours(v)}
+        if not have and not new:
+            dropped += len(mine)
+            continue
+        # things that lie where a tank goes move to the next free cell
+        full = set().union(*new)
+        for i, (x, z, rot, key) in enumerate(result):
+            if (x, z) in full & lay.loose and design.names[key] not in BUILDINGS and design.names[key] != FLOOR and not GROUND.search(design.names[key]):
+                spots = area - lay.solid - lay.taken - lay.loose or area - lay.solid - lay.taken
+                c = min(spots, key=lambda c: (abs(c[0] - x) + abs(c[1] - z), c))
+                lay.loose.add(c)
+                result[i] = (*c, rot, key)
+        for t in new:
+            add(place_of(t, 0, 2, 2), OXYGEN_TANK)
+        tanks += len(new)
+        for c, rot in mine:
+            add(c, PUMP, rot)
+        stores = have + new
+        net = set(stores[0]) | {t[3][0] for t in lay.cells.get(OXYGEN_PIPE, ()) if t[3][0] in piece}
+        piped = set(net)
+        far = {c: min(abs(c[0] - a) + abs(c[1] - b) for a, b in stores[0]) for c, _ in mine}
+        for goal in stores[1:] + [{c} for c in sorted(far, key=lambda c: (far[c], c))]:
+            if goal <= net:
+                continue
+            cells = way(goal, net, piece)
+            if cells is None:
+                sys.exit('no way for an oxygen pipe')
+            for c in cells:
+                if c not in piped:
+                    piped.add(c)
+                    add(c, OXYGEN_PIPE)
+            net |= goal | set(cells)
+            if len(goal) == 1 and not goal <= piped:
+                piped |= goal
+                add(min(goal), OXYGEN_PIPE)
+    if design.heated:
+        pumped = {c for c, _ in pumps}
+        for room in vented:
+            have = sum(c[3][0] in room for c in lay.cells.get(HEATER, ()))
+            supplied = {c for c in room if any((c[0] + i, c[1] + j) in power for i in range(-5, 6) for j in range(-5, 6))}
+            for _ in range(have, -(-len(room) // CELLS_PER_HEATER)):
+                t = lay.spot(1, room, pumped | (room - supplied))
+                if not t:
+                    break
+                lay.solid |= t
+                heaters += 1
+                add(min(t), HEATER)
+    design.log.append(('pumps', len(pumps), 'outside', sum(not any(c in room for room in vented) for c, _ in pumps), 'no tank', dropped, 'tanks', tanks, 'bulges', bulges, 'panels', len(panels), 'short', short, 'heaters', heaters))
+    after = before | lay.floor
+    grown = [max(c[i] for c in after) - min(c[i] for c in after) - max(c[i] for c in before) + min(c[i] for c in before) for i in (0, 1)]
+    design.longer = tuple(map(sum, zip(design.longer, grown)))
+    design.parts = result
+    return True
+
+
+PASSES = [modernize, turn_seats, swap_capacitors, swap_rockets, swap_vents]
 BLOCK = re.compile(r'(<symbolTable>)(.*?)\s*(</symbolTable>.*?<bigString>)(.*?)(</bigString>)', re.S)
 SHIP = re.compile(r'<SaveOurShip2\.ShipDef\b.*?</SaveOurShip2\.ShipDef>', re.S)
 CORE = re.compile(r'<core>.*?</core>', re.S)

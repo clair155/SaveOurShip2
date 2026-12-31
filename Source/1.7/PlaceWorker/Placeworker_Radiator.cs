@@ -51,7 +51,7 @@ namespace SaveOurShip2
 				if (i<4 && loc2.Impassable(map))
 					return TranslatorFormattedStringExtensions.Translate("SoS.UnfoldBlocked");
 				Building b = loc2.GetFirstBuilding(Find.CurrentMap);
-				if (b !=null && (b.def == ResourceBank.ThingDefOf.ShipInside_SolarGenerator) && b.Rotation == rot.Opposite)
+				if (b !=null && b.TryGetComp<CompPowerPlantSolarShip>() != null && b.Rotation == rot.Opposite)
 					return TranslatorFormattedStringExtensions.Translate("SoS.UnfoldBlocked");
 			}
 			return true;

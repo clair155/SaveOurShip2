@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -28,10 +29,10 @@ namespace SaveOurShip2
 			return design.parts.Where(IsFloor).Select(s => new IntVec3(s.x, 0, s.z)).Distinct();
 		}
 
-		//for prices. A piece of hull counts once, its floor stands for it and for the lines in it
+		//for prices. A piece of hull counts once, its floor stands for it and for the lines and pipes in it
 		public static int SizeOf(ShipDef design)
 		{
-			return design.parts.Count(s => !hull.Contains(s.shapeOrDef) && !inHull.Contains(s.shapeOrDef));
+			return design.parts.Count(s => !hull.Contains(s.shapeOrDef) && !inHull.Contains(s.shapeOrDef) && s.shapeOrDef != "VGE_HiddenOxygenPipe");
 		}
 
 		private static bool IsFloor(ShipShape shape)
@@ -83,7 +84,7 @@ namespace SaveOurShip2
 			HashSet<IntVec3> walls = parts.Where(s => hull.Contains(s.shapeOrDef)).Select(s => new IntVec3(s.x, 0, s.z)).ToHashSet();
 			foreach (ShipShape shape in parts)
 			{
-				if (shape.shapeOrDef == ResourceBank.ThingDefOf.WallShipAirlockBeam.defName)
+				if (shape.shapeOrDef == ResourceBank.ThingDefOf.WallShipAirlockBeam.defName || shape.shapeOrDef == "OxygenPump")
 					continue;
 				if ((IsFloor(shape) || inHull.Contains(shape.shapeOrDef)) && walls.Contains(new IntVec3(shape.x, 0, shape.z)))
 					continue;
@@ -91,13 +92,31 @@ namespace SaveOurShip2
 			}
 		}
 
-		private static readonly HashSet<string> oldParts = new HashSet<string> { "ShipHullTile", "Ship_Beam", "ShipPilotSeatMini", "ShipCapacitor", "ShipCapacitorSmall", "Ship_Engine_Small", "Ship_Engine" };
+		private static readonly HashSet<string> oldParts = new HashSet<string> { "ShipHullTile", "Ship_Beam", "ShipPilotSeatMini", "ShipCapacitor", "ShipCapacitorSmall", "Ship_Engine_Small", "Ship_Engine", "ShipInside_PassiveVent", "ShipInside_SolarGenerator" };
 
 		//ships of other mods can still be made of parts that this version does not have
 		public static void FindOldParts()
 		{
 			foreach (ShipDef design in DefDatabase<ShipDef>.AllDefs.Where(d => d.parts != null && (oldParts.Contains(d.core.shapeOrDef ?? "") || d.parts.Any(s => oldParts.Contains(s.shapeOrDef)))))
 				Log.Error("SOS2: ".Colorize(Color.cyan) + design.modContentPack?.Name + ": the ship " + design + " is made of parts that do not exist any more. Its file has to be converted with Source/1.7/Tools/ship_designs.py");
+		}
+
+		//All ship floor has a roof, but solar panelling outside needs the sun
+		public static void OpenRoofOver(Thing panel)
+		{
+			if (panel.Map.roofGrid.RoofAt(panel.Position) == ResourceBank.RoofDefOf.RoofShip && (panel.Position.GetRoom(panel.Map)?.UsesOutdoorTemperature ?? false))
+				panel.Map.roofGrid.SetRoof(panel.Position, null);
+		}
+
+		[HarmonyPatch(typeof(CompPowerPlant), "PostSpawnSetup")]
+		public static class PanelBuilt
+		{
+			public static void Postfix(CompPowerPlant __instance, bool respawningAfterLoad)
+			{
+				//while a map is made there are no rooms yet, PostGenerateShipDef does it then
+				if (!respawningAfterLoad && __instance is VanillaGravshipExpanded.CompPowerPlantSolarPanelling && !ShipInteriorMod2.MoveShipFlag && __instance.parent.Map.regionAndRoomUpdater.Enabled)
+					OpenRoofOver(__instance.parent);
+			}
 		}
 
 		//a wall for ships that are not made from a design

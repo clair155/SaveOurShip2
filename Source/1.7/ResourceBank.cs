@@ -105,7 +105,6 @@ namespace SaveOurShip2
 			public static ThingDef ShipAirlockBeamWall;
 			public static ThingDef ShipAirlockBeamWallInert;
 			public static ThingDef ShipAirlockBeamTile;
-			public static ThingDef ShipInside_SolarGenerator;
 			public static ThingDef Ship_SensorClusterAdv;
 			public static ThingDef ShipSpinalAmplifier;
 			public static ThingDef ShipSpinalBarrelPsychic;
@@ -480,13 +479,11 @@ namespace SaveOurShip2
 		{
 			// ResourceBank.ThingDefOf
 			EP_DefOf.Autodoor,
-			ResourceBank.ThingDefOf.ShipInside_SolarGenerator,
 			ResourceBank.ThingDefOf.Ship_Engine_Interplanetary,
 			ResourceBank.ThingDefOf.Ship_Engine_Interplanetary_Large,
 			ResourceBank.ThingDefOf.Ship_Engine_Large,
 			ResourceBank.ThingDefOf.ShipSpinalAmplifier,
 			// DefDatabase lookups
-			DefDatabase<ThingDef>.GetNamedSilentFail("ShipInside_PassiveVent"),
 			DefDatabase<ThingDef>.GetNamedSilentFail("ShipHeatsink"),
 			DefDatabase<ThingDef>.GetNamedSilentFail("ShipHeatsinkLarge"),
 			DefDatabase<ThingDef>.GetNamedSilentFail("Ship_Reactor"),
