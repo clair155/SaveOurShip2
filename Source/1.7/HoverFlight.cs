@@ -147,6 +147,29 @@ namespace SaveOurShip2
 		}
 	}
 
+	//who stands in the same cell as someone else is moved to a free one without a walk
+	[HarmonyPatch(typeof(CellFinder), "GetAdjacentCardinalCellsForBestStandCell")]
+	public static class NoPushOffHoveringShip
+	{
+		public static IEnumerable<IntVec3> Postfix(IEnumerable<IntVec3> __result, Pawn pawn)
+		{
+			if (!HoverFlight.IsHovering(pawn.Map) || HoverFlight.IsOpenAir(pawn.Position, pawn.Map))
+				return __result;
+			return __result.Where(c => !HoverFlight.IsOpenAir(c, pawn.Map));
+		}
+	}
+
+	//the same for who is stuck in a door that closed
+	[HarmonyPatch(typeof(Pawn_PathFollower), "PawnCanOccupy")]
+	public static class NoRecoveryIntoOpenAir
+	{
+		public static void Postfix(IntVec3 c, Pawn ___pawn, ref bool __result)
+		{
+			if (__result && HoverFlight.IsOpenAir(c, ___pawn.Map) && !HoverFlight.IsOpenAir(___pawn.Position, ___pawn.Map))
+				__result = false;
+		}
+	}
+
 	//a group that is sent to the deck does not spread into the air
 	[HarmonyPatch(typeof(RCellFinder), "BestOrderedGotoDestNear")]
 	public static class NoOrderedDestInOpenAir
