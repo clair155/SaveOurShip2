@@ -1321,6 +1321,11 @@ namespace SaveOurShip2
 		}
 		public override void SpawnSetup(Map map, bool respawningAfterLoad)
 		{
+			if (!ShipInteriorMod2.MovedInBulk(this)) //an uninstalled console still has the map and ship it was on
+			{
+				mapComp = null;
+				ShipIndex = -1;
+			}
 			base.SpawnSetup(map, respawningAfterLoad);
 			heatComp = GetComp<CompShipHeat>();
 			powerComp = GetComp<CompPowerTrader>();

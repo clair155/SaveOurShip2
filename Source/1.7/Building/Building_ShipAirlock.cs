@@ -42,7 +42,7 @@ namespace SaveOurShip2
 				options.Add(op);
 			if (Map != null && Map.Parent != null && Map.Parent.def == ResourceBank.WorldObjectDefOf.SiteSpace) //To prevent cheesing the starship bow quest
 				return options;
-			if (Faction != Faction.OfPlayer)
+			if (Faction != Faction.OfPlayer && IsShipDoor)
 			{
 				if (!hacked && !failed && !pawn.skills.GetSkill(SkillDefOf.Intellectual).TotallyDisabled && pawn.health.capacities.GetLevel(PawnCapacityDefOf.Manipulation) > 0)
 				{
@@ -55,6 +55,8 @@ namespace SaveOurShip2
 			}
 			return options;
 		}
+		//autodoors of the game are airlocks too, the ones of bases on the ground can not be hacked or breached
+		private bool IsShipDoor => Map.IsSOS2Space() || mapComp.ShipIndexOnVec(Position) != -1;
 		//hacked - chance to open and set to neutral
 		public void HackMe(Pawn pawn)
 		{
