@@ -1818,9 +1818,12 @@ namespace SaveOurShip2
 								}
 								else if (TargetMapComp.ShuttlesInRange.Where(shuttle => shuttle.Faction != mission.shuttle.Faction).Any())
 								{
+									mission.weaponCooldown = 80f;
 									foreach (VehicleTurret laser in mission.shuttle.CompVehicleTurrets.turrets.Where(turret => turret.def == ResourceBank.VehicleTurretDefOf.SoS2ShuttleLaser))
 									{
-										VehiclePawn shuttleHit = TargetMapComp.ShuttlesInRange.Where(shuttle => shuttle.Faction != mission.shuttle.Faction).RandomElement();
+										VehiclePawn shuttleHit = TargetMapComp.ShuttlesInRange.Where(shuttle => shuttle.Faction != mission.shuttle.Faction).RandomElementWithFallback();
+										if (shuttleHit == null) //an earlier laser destroyed the last target
+											break;
 										int targetIntellectualSkill = shuttleHit.GetPilotIntellectualSkill();
 										const float minAccuracy = 0.85f;
 										const float maxAccuracy = 1.15f;
@@ -1831,12 +1834,12 @@ namespace SaveOurShip2
 											CompVehicleHeatNet heatNet = shuttleHit.GetComp<CompVehicleHeatNet>();
 											if (shuttleHit.GetComp<CompShipHeatShield>() != null && shuttleHit.statHandler.componentsByKeys["shieldGenerator"].health > 10 && heatNet != null && heatNet.myNet.StorageUsed < heatNet.myNet.StorageCapacity) //Shield takes the hit
 											{
-												Projectile dummyProjectile = (Projectile)ThingMaker.MakeThing(ResourceBank.ThingDefOf.Shuttle_Laser);
+												Projectile dummyProjectile = (Projectile)ThingMaker.MakeThing(ResourceBank.ThingDefOf.Shuttle_Laser_Space);
 												shuttleHit.GetComp<CompShipHeatShield>().HitShield(dummyProjectile);
 											}
 											else
 											{
-												shuttleHit.TakeDamage(new DamageInfo(ResourceBank.ThingDefOf.Shuttle_Laser.projectile.damageDef, ResourceBank.ThingDefOf.Shuttle_Laser.projectile.damageAmountBase), IntVec2.Zero);
+												shuttleHit.TakeDamage(new DamageInfo(ResourceBank.ThingDefOf.Shuttle_Laser_Space.projectile.damageDef, ResourceBank.ThingDefOf.Shuttle_Laser_Space.projectile.damageAmountBase), IntVec2.Zero);
 												if (shuttleHit.statHandler.GetStatValue(VehicleStatDefOf.BodyIntegrity) <= 0)
 												{
 													if (shuttleHit.Faction == Faction.OfPlayer)
@@ -1860,7 +1863,7 @@ namespace SaveOurShip2
 																DropPodUtility.DropThingsNear(DropCellFinder.RandomDropSpot(ShipCombatOriginMap), OriginMapComp.map, new List<Thing> { pawn.Corpse });
 														}
 													}
-													foreach (Thing cargo in shuttleHit.GetDirectlyHeldThings())
+													foreach (Thing cargo in shuttleHit.inventory.innerContainer.ToList())
 														cargo.Kill();
 												}
 												else if (shuttleHit.statHandler.GetStatValue(VehicleStatDefOf.BodyIntegrity) <= ((CompShuttleLauncher)shuttleHit.CompVehicleLauncher).retreatAtHealth)
@@ -3305,7 +3308,9 @@ namespace SaveOurShip2
 			Log.Message($"De-registering shuttle mission on { GetMapIDForLog() } map: { mission.mission }");
 			ShuttlesOnMissions.Remove(mission.shuttle);
 			ShuttleMissions.Remove(mission);
-			if (!destroyed)
+			if (destroyed)
+				ShuttlesInRange.Remove(mission.shuttle); //the list is only rebuilt next tick
+			else
             {
 				Map mapToSpawnIn;
 				if (OriginMapComp.ShipMapState == ShipMapState.nominal && mission.shuttle.Faction==Faction.OfPlayer)
