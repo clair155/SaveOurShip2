@@ -18,7 +18,7 @@ namespace SaveOurShip2
 				GenSpawn.Spawn(ThingDefOf.PowerConduit, new IntVec3(rp.rect.minX + i, 0, rp.rect.minZ + rp.rect.Height / 2), map);
 			}
 			GenSpawn.Spawn(ThingDef.Named("Ship_DamagedReactor"), new IntVec3(rp.rect.minX + rp.rect.Width / 2, 0, rp.rect.minZ + rp.rect.Height / 2), map);
-			GenSpawn.Spawn(ThingDef.Named("ShipCapacitor"), new IntVec3(rp.rect.minX + 1, 0, rp.rect.minZ + 2), map);
+			GenSpawn.Spawn(EP_DefOf.VGE_GravshipCapacitor, new IntVec3(rp.rect.minX + 1, 0, rp.rect.minZ + 2), map);
 		}
 
 		public override bool CanResolve(ResolveParams rp)

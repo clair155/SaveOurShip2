@@ -11,9 +11,10 @@
 		<startingShip>True</startingShip>
 		<startingDungeon>True</startingDungeon>
 		<core>
-			<shapeOrDef>ShipPilotSeatMini</shapeOrDef>
+			<shapeOrDef>VGE_CopilotConsole</shapeOrDef>
 			<x>136</x>
 			<z>112</z>
+			<rot>2</rot>
 		</core>
 		<symbolTable>
 			<li>

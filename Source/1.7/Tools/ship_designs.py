@@ -1,12 +1,14 @@
 """Rebuilds the ship designs of SOS2 with the parts of gravships.
 
-The parts that RimWorld and Odyssey have too are gone from this fork, so no design may use them:
+The parts that RimWorld, Odyssey and Vanilla Gravship Expanded have too are gone from this fork, so no design may use them:
   ShipHullTile                  -> Substructure (a floor, no building)
   Ship_Beam                     -> gravship hull with a hidden conduit and a hidden heat conduit in it
   Ship_Beam_Unpowered           -> gravship hull
   ShipAirlock                   -> autodoor with a hidden conduit
   ShipAirlockBeam               -> gravship hull with a docking clamp that hangs on it
   Ship_Corner_One...            -> nothing (the game draws the slope), or gravship hull where one closes a room or holds the ship together
+  ShipPilotSeatMini             -> copilot console, turned around (its chair is on the other side)
+  ShipCapacitorSmall, ShipCapacitor -> gravship capacitors in the same place and next to it, for about the same energy. Batteries if there is no room for one
 
 Run it again after new designs came from upstream (take their version of a file in a merge conflict).
 Designs that are converted already do not change.
@@ -16,6 +18,7 @@ usage: python ship_designs.py [--check]        --check only reports what would c
 import glob
 import json
 import os
+import random
 import re
 import sys
 from xml.sax.saxutils import escape, unescape
@@ -35,9 +38,15 @@ HULL_STUFF = 'Plasteel'
 CORNERS = {'Ship_Corner_One' + n + f: (1, i + 1) for i, n in enumerate(('One', 'Two', 'Three')) for f in ('', 'Flip')}
 OLD = {'ShipHullTile', 'Ship_Beam', 'Ship_Beam_Unpowered', 'ShipAirlock', 'ShipAirlockBeam', *CORNERS}
 
+SEAT, CONSOLE = 'ShipPilotSeatMini', 'VGE_CopilotConsole'
+CAPACITORS = {'ShipCapacitorSmall': 1000, 'ShipCapacitor': 10000}  # and their energy in Wd
+CAPACITOR, CAPACITOR_ENERGY = 'VGE_GravshipCapacitor', 1500
+KEEP_FREE = {'ShipSalvageBay', 'ShipShuttleBay', 'ShipShuttleBayLarge', 'ShipHardpoint', 'ShipHardpointExtraMedium', 'ShipHardpointSmall', 'ShipAirlockBeamTile', 'SteamGeyser'}
+
 FACING = ((0, 1), (1, 0), (0, -1), (-1, 0))  # north, east, south, west
 
-# what the converter has to know about a building: size, and "part" (of the ship), "plating", "closed" (wall or door), "conduit", "pipe"
+# what the converter has to know about a building: size, and "part" (of the ship), "plating", "closed" (wall or door), "conduit", "pipe",
+# "solid" (only one of them fits in a cell), "power" (carries power like a conduit), "user" (hangs on the nearest one of those)
 with open(os.path.join(HERE, 'design_buildings.json'), encoding='utf-8') as f:
     BUILDINGS = {k: (v[0], v[1], frozenset(v[2:])) for k, v in json.load(f).items()}
 BUILDINGS.update({
@@ -46,6 +55,11 @@ BUILDINGS.update({
     'Ship_Beam_Unpowered': (1, 1, frozenset(('part', 'closed'))),
     'ShipAirlock': (1, 1, frozenset(('part', 'closed'))),
     'ShipAirlockBeam': (1, 1, frozenset(('part', 'closed'))),
+})
+BUILDINGS.update({
+    'ShipPilotSeatMini': (3, 1, frozenset(('solid', 'power'))),
+    'ShipCapacitorSmall': (1, 2, frozenset(('solid', 'power'))),
+    'ShipCapacitor': (3, 5, frozenset(('solid', 'power'))),
 })
 BUILDINGS.update({k: (*size, frozenset(('part', 'closed'))) for k, size in CORNERS.items()})
 
@@ -71,7 +85,8 @@ def occupied(x, z, rot, w, h):
 class Design:
     """symbols of a design (key -> inner xml of its value) and its parts (x, z, rot, key)"""
 
-    def __init__(self, symbol_table, big_string):
+    def __init__(self, symbol_table, big_string, core=None):
+        self.core = core  # the main bridge (x, z, rot, name), it is not one of the parts
         self.symbols = {}
         for key, value in re.findall(r'<li>\s*<key>(.*?)</key>\s*<value>(.*?)</value>\s*</li>', symbol_table, re.S):
             self.symbols[unescape(key)] = value
@@ -81,6 +96,7 @@ class Design:
             x, z, rot, key = part.split(',')
             self.parts.append((int(x), int(z), int(rot), unescape(key)))
         self.made = {}
+        self.log = []
         self.free = (c for c in map(chr, range(ord('!'), 0x24F)) if c.isprintable() and c not in ',|<>&"\' \u00a0\u00ad' and c not in self.symbols)
 
     def symbol(self, name, stuff=None, color=None):
@@ -213,17 +229,149 @@ def modernize(design):
     return True
 
 
-PASSES = [modernize]
+def turn_seats(design):
+    """the core is changed in convert_text"""
+    if SEAT not in {design.names[p[3]] for p in design.parts}:
+        return False
+    design.parts = [(x, z, (rot + 2) % 4, design.symbol(CONSOLE)) if design.names[key] == SEAT else (x, z, rot, key) for x, z, rot, key in design.parts]
+    return True
+
+
+def linked(cells):
+    """in one piece"""
+    return len(groups_of(cells)) < 2
+
+
+def swap_capacitors(design):
+    old = [(p, occupied(*p[:3], *BUILDINGS[design.names[p[3]]][:2])) for p in design.parts if design.names[p[3]] in CAPACITORS]
+    if not old:
+        return False
+    floor, solid, closed, walls, power = set(), set(), set(), set(), set()
+    all_parts = [(x, z, rot, design.names[key]) for x, z, rot, key in design.parts] + ([design.core] if design.core else [])
+    for x, z, rot, name in all_parts:
+        if name == FLOOR:
+            floor.add((x, z))
+        if name not in BUILDINGS or name in CAPACITORS:
+            continue
+        w, h, flags = BUILDINGS[name]
+        cells = occupied(x, z, rot, w, h)
+        if 'part' in flags:
+            floor.update(cells)
+        if 'solid' in flags or name in KEEP_FREE:
+            solid.update(cells)
+        if 'closed' in flags:
+            closed.update(cells)
+            if 'user' not in flags:  # not a door
+                walls.update(cells)
+        if 'power' in flags:
+            power.update(cells)
+    chance = random.Random(len(design.parts))  # the same result every time
+    placed = []
+    nets = groups_of(power.union(*(cells for _, cells in old)))
+    nets.sort(key=min)
+    for net in nets:
+        mine = [(p, cells) for p, cells in old if cells[0] in net]
+        if not mine:
+            continue
+        freed = set().union(*(cells for _, cells in mine))
+        lines = net - freed | (net & power)
+        others = set().union(*(n for n in nets if n is not net))
+        energy = sum(CAPACITORS[design.names[p[3]]] for p, _ in mine)
+        wanted = -(-energy * 9 // 10 // CAPACITOR_ENERGY)  # at least 90 %
+        for doors in (False, True):  # stay in the room if there is enough space
+            distance, border = {c: 0 for c in freed}, sorted(freed)
+            for far in range(1, 9):
+                border = [n for n in dict.fromkeys(n for c in border for n in neighbours(c)) if n not in distance and n in floor and (n not in (walls if doors else closed))]
+                distance.update((n, far) for n in border)
+            spots = []
+            for c in sorted(distance):
+                for rot in (0, 1):
+                    cells = occupied(*c, rot, 1, 3)
+                    if any(v not in distance or v in solid or v not in floor for v in cells):
+                        continue
+                    around = {n for v in cells for n in neighbours(v)}
+                    if not others.isdisjoint(around.union(cells)) or net.isdisjoint(around.union(cells)):
+                        continue
+                    spots.append((sum(1 + distance[v] / 4 for v in cells if v not in freed), sum(n in solid or n not in floor for n in around), c, rot, frozenset(cells)))
+            best = None
+            for attempt in range(150):
+                taken, chosen, cost = set(), [], 0
+                noise = 0 if attempt == 0 else 1.5
+                for spot in sorted(spots, key=lambda s: (s[0] - s[1] * 0.05 + chance.random() * noise, s[2], s[3])):
+                    if len(chosen) == wanted:
+                        break
+                    if taken.isdisjoint(spot[4]):
+                        taken |= spot[4]
+                        chosen.append(spot)
+                        cost += spot[0]
+                if best is None or (-len(chosen), cost) < best[:2]:
+                    best = (-len(chosen), cost, chosen)
+                if len(chosen) == wanted and cost <= max(0, wanted * 3 - len(freed)):
+                    break
+            if -best[0] == wanted:
+                break
+        chosen = best[2]
+        design.log.append([energy, len(chosen) * CAPACITOR_ENERGY, wanted, len(mine), max((max(distance[v] for v in s[4]) for s in chosen), default=0), 0])
+        if not chosen:  # tiny ships, and capacitors that do not stand on a ship: batteries have the size of the small one
+            for (x, z, rot, key), cells in mine:
+                if design.names[key] != 'ShipCapacitorSmall':
+                    sys.exit('no place for a capacitor at %d, %d' % (x, z))
+                placed.append(((x, z), rot, 'Battery'))
+            continue
+        covered = set().union(*(s[4] for s in chosen))
+        solid |= covered
+        placed += [(s[2], s[3], CAPACITOR) for s in chosen]
+        # the old ones carried power too: conduits where they are needed for that
+        filled = sorted(freed - covered - lines)
+        whole = lines | covered | set(filled)
+        for c in filled:
+            if linked(whole - {c}):
+                whole.remove(c)
+        placed_lines = [c for c in filled if c in whole]
+        design.log[-1][5] = len(placed_lines)
+        placed += [(c, 0, CONDUIT) for c in placed_lines]
+    design.parts = [p for p in design.parts if design.names[p[3]] not in CAPACITORS]
+    design.parts += [(*c, rot, design.symbol(name)) for c, rot, name in placed]
+    return True
+
+
+PASSES = [modernize, turn_seats, swap_capacitors]
 BLOCK = re.compile(r'(<symbolTable>)(.*?)\s*(</symbolTable>.*?<bigString>)(.*?)(</bigString>)', re.S)
+SHIP = re.compile(r'<SaveOurShip2\.ShipDef\b.*?</SaveOurShip2\.ShipDef>', re.S)
+CORE = re.compile(r'<core>.*?</core>', re.S)
 
 
-def convert_text(text):
-    def replace(m):
-        design = Design(m.group(2), m.group(4))
-        if not any([p(design) for p in PASSES]):
-            return m.group(0)
-        return m.group(1) + design.table() + m.group(3) + design.big_string() + m.group(5)
-    return BLOCK.sub(replace, text)
+def core_of(text):
+    m = CORE.search(text)
+    if not m or not field(m.group(0), 'shapeOrDef'):
+        return None
+    return (int(field(m.group(0), 'x')), int(field(m.group(0), 'z')), int(field(m.group(0), 'rot') or 0), field(m.group(0), 'shapeOrDef'))
+
+
+def turn_core(m):
+    core = m.group(0)
+    if field(core, 'shapeOrDef') != SEAT:
+        return core
+    rot = (int(field(core, 'rot') or 0) + 2) % 4
+    core = core.replace(SEAT, CONSOLE)
+    if field(core, 'rot') is None:
+        return re.sub(r'(\s*)(<z>.*?</z>)', lambda z: z.group(0) + z.group(1) + '<rot>%d</rot>' % rot, core)
+    return re.sub(r'<rot>.*?</rot>', '<rot>%d</rot>' % rot, core)
+
+
+def convert_text(text, log=None):
+    def ship(m):
+        core = core_of(m.group(0))
+
+        def replace(block):
+            design = Design(block.group(2), block.group(4), core)
+            if not any([p(design) for p in PASSES]):
+                return block.group(0)
+            if log is not None:
+                log.append((field(m.group(0), 'defName'), design))
+            return block.group(1) + design.table() + block.group(3) + design.big_string() + block.group(5)
+        return CORE.sub(turn_core, BLOCK.sub(replace, m.group(0)))
+    return SHIP.sub(ship, text)
 
 
 def main():

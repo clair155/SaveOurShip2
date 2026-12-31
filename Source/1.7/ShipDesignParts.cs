@@ -51,11 +51,13 @@ namespace SaveOurShip2
 			}
 		}
 
+		private static readonly HashSet<string> oldParts = new HashSet<string> { "ShipHullTile", "Ship_Beam", "ShipPilotSeatMini", "ShipCapacitor", "ShipCapacitorSmall" };
+
 		//ships of other mods can still be made of parts that this version does not have
 		public static void FindOldParts()
 		{
-			foreach (ShipDef design in DefDatabase<ShipDef>.AllDefs.Where(d => d.parts != null && d.parts.Any(s => s.shapeOrDef == "ShipHullTile" || s.shapeOrDef == "Ship_Beam")))
-				Log.Error("SOS2: ".Colorize(Color.cyan) + design.modContentPack?.Name + ": the ship " + design + " is made of hull parts that do not exist any more. Its file has to be converted with Source/1.7/Tools/ship_designs.py");
+			foreach (ShipDef design in DefDatabase<ShipDef>.AllDefs.Where(d => d.parts != null && (oldParts.Contains(d.core.shapeOrDef ?? "") || d.parts.Any(s => oldParts.Contains(s.shapeOrDef)))))
+				Log.Error("SOS2: ".Colorize(Color.cyan) + design.modContentPack?.Name + ": the ship " + design + " is made of parts that do not exist any more. Its file has to be converted with Source/1.7/Tools/ship_designs.py");
 		}
 
 		//a wall for ships that are not made from a design

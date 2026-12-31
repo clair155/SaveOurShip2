@@ -48,7 +48,7 @@
       <li TKey="SoSTipLifeSupport">Rooms of a ship need oxygen pumps. Having more of them than necessary can save your crew in an emergency.</li>
       <li TKey="SoSTipInterstellar">To travel between planets, you'll need a Johnson-Tanaka drive, a ship computer core, and lots of stored energy.</li>
       <li TKey="SoSTipReactor">Ship reactors can be overdriven, increasing their power output at the risk of fire and radiation exposure.</li>
-      <li TKey="SoSTipCapacitor">Ship capacitors contain an integrated fuse system, preventing short-circuit events.</li>
+      <li TKey="SoSTipCapacitor">Gravship capacitors contain an integrated fuse system, preventing short-circuit events.</li>
       <li TKey="SoSTipHydroponics">Thanks to hydroponics and artificial soil substrates, it is possible to build a fully self-sustaining colony in orbit.</li>
       <li TKey="SoSTipMood">Most colonists are excited to go to space, and even more so when on EVA. Wimps and undergrounders, however, will be terrified.</li>
       <li TKey="SoSTipSensors">Ship sensors and science consoles can remotely observe some maps, allowing you to plan attacks in advance or scout landing sites.</li>

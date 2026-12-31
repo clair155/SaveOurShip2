@@ -87,7 +87,7 @@
     <!-- SOS2 -->
 
     <Operation Class="PatchOperationAdd">
-        <xpath>Defs/ThingDef[defName="ShipPilotSeatMini" or defName="ShipConsoleTactical" or defName="Ship_DroneCore" or defName="Ship_ComputerCore"]/comps</xpath>
+        <xpath>Defs/ThingDef[defName="ShipConsoleTactical" or defName="Ship_DroneCore" or defName="Ship_ComputerCore"]/comps</xpath>
         <value>
             <li Class="CompProperties_GravshipFacility">
                 <requiresLOS>false</requiresLOS>
@@ -546,7 +546,6 @@
             <li>Ship_Engine</li>
             <li>Ship_Engine_Large</li>
             <li>Ship_Engine_Archotech</li>
-            <li>ShipPilotSeatMini</li>
             <li>ShipConsoleTactical</li>
             <li>Ship_DroneCore</li>
             <li>Ship_ComputerCore</li>
@@ -1128,14 +1127,14 @@
 
             <!-- ships are built from substructure, gravship hull and thrusters. The parts of SOS2 with the same job are not in the menu, but still have blueprints for "rebuild" and the ship blueprint items. Ship_Beam is the unused one of the game -->
             <li Class="PatchOperationAdd">
-                <xpath>Defs/ThingDef[defName="ShipPilotSeatMini" or defName="ShipHullTileArchotech" or defName="ShipCapacitorSmall" or defName="ShipCapacitor" or defName="ShipInside_PassiveVent" or defName="ShipInside_PassiveVentArchotech" or defName="Ship_BeamArchotech_Unpowered" or defName="Ship_Beam" or defName="Ship_BeamArchotech" or @Name="ShipCornerArchotech" or defName="ShipInside_SolarGenerator" or defName="ShipInside_SolarGeneratorArchotech" or defName="ShipAirlockArchotech" or defName="Ship_Engine_Small" or defName="Ship_Engine"]</xpath>
+                <xpath>Defs/ThingDef[defName="ShipHullTileArchotech" or defName="ShipInside_PassiveVent" or defName="ShipInside_PassiveVentArchotech" or defName="Ship_BeamArchotech_Unpowered" or defName="Ship_Beam" or defName="Ship_BeamArchotech" or @Name="ShipCornerArchotech" or defName="ShipInside_SolarGenerator" or defName="ShipInside_SolarGeneratorArchotech" or defName="ShipAirlockArchotech" or defName="Ship_Engine_Small" or defName="Ship_Engine"]</xpath>
                 <value>
                     <canGenerateDefaultDesignator>false</canGenerateDefaultDesignator>
                 </value>
             </li>
 
             <li Class="PatchOperationReplace">
-                <xpath>Defs/ThingDef[defName="VGE_FlightComputer" or defName="VGE_GravshipBlackBox" or defName="VGE_GravtechConsole" or defName="ShipPilotSeatMini" or defName="ShipHullTileMech" or defName="ShipHullTileArchotech" or defName="ShipCapacitorSmall" or defName="ShipCapacitor" or defName="ShipInside_PassiveVent" or defName="ShipInside_PassiveVentMechanoid" or defName="ShipInside_PassiveVentArchotech" or defName="Ship_BeamMech_Unpowered" or defName="Ship_BeamArchotech_Unpowered" or defName="Ship_Beam" or defName="Ship_BeamMech" or defName="Ship_BeamArchotech" or @Name="ShipCornerMech" or @Name="ShipCornerArchotech" or defName="ShipInside_SolarGenerator" or defName="ShipInside_SolarGeneratorMech" or defName="ShipInside_SolarGeneratorArchotech" or defName="VGE_GravtechConsole" or defName="VGE_EngineeringConsole" or @Name="VGE_GravshipArtilleryBase" or defName="VGE_TargetingTerminal" or defName="VGE_PointDefenseTurret" or defName="VGE_AmmoBox_GaussShell" or defName="VGE_OperatorSubpersonaCore" or defName="ShipAirlockArchotech"]/researchPrerequisites</xpath>
+                <xpath>Defs/ThingDef[defName="VGE_FlightComputer" or defName="VGE_GravshipBlackBox" or defName="VGE_GravtechConsole" or defName="ShipHullTileMech" or defName="ShipHullTileArchotech" or defName="ShipInside_PassiveVent" or defName="ShipInside_PassiveVentMechanoid" or defName="ShipInside_PassiveVentArchotech" or defName="Ship_BeamMech_Unpowered" or defName="Ship_BeamArchotech_Unpowered" or defName="Ship_Beam" or defName="Ship_BeamMech" or defName="Ship_BeamArchotech" or @Name="ShipCornerMech" or @Name="ShipCornerArchotech" or defName="ShipInside_SolarGenerator" or defName="ShipInside_SolarGeneratorMech" or defName="ShipInside_SolarGeneratorArchotech" or defName="VGE_GravtechConsole" or defName="VGE_EngineeringConsole" or @Name="VGE_GravshipArtilleryBase" or defName="VGE_TargetingTerminal" or defName="VGE_PointDefenseTurret" or defName="VGE_AmmoBox_GaussShell" or defName="VGE_OperatorSubpersonaCore" or defName="ShipAirlockArchotech"]/researchPrerequisites</xpath>
                 <value>
                     <researchPrerequisites Inherit="False"/>
                 </value>

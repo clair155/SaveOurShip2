@@ -13,10 +13,10 @@
 		<neverWreck>True</neverWreck>
 		<spaceSite>True</spaceSite>
 		<core>
-			<shapeOrDef>ShipPilotSeatMini</shapeOrDef>
+			<shapeOrDef>VGE_CopilotConsole</shapeOrDef>
 			<x>56</x>
 			<z>137</z>
-			<rot>1</rot>
+			<rot>3</rot>
 		</core>
 		<symbolTable>
 			<li>

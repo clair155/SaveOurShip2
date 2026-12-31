@@ -16,6 +16,7 @@ namespace SaveOurShip2
 		public static ThingDef VGE_PilotBridge;
 		[MayRequire("vanillaexpanded.gravship")]
 		public static ThingDef VGE_CopilotConsole;
+		public static ThingDef VGE_GravshipCapacitor;
 		[MayRequire("vanillaexpanded.gravship")]
 		public static ThingDef VGE_Astrofuel;
 		[MayRequire("vanillaexpanded.gravship")]

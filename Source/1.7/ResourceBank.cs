@@ -489,8 +489,6 @@ namespace SaveOurShip2
 			ResourceBank.ThingDefOf.Ship_Engine_Large,
 			ResourceBank.ThingDefOf.ShipSpinalAmplifier,
 			// DefDatabase lookups
-			DefDatabase<ThingDef>.GetNamedSilentFail("ShipCapacitor"),
-			DefDatabase<ThingDef>.GetNamedSilentFail("ShipCapacitorSmall"),
 			DefDatabase<ThingDef>.GetNamedSilentFail("ShipInside_PassiveVent"),
 			DefDatabase<ThingDef>.GetNamedSilentFail("ShipHeatsink"),
 			DefDatabase<ThingDef>.GetNamedSilentFail("ShipHeatsinkLarge"),

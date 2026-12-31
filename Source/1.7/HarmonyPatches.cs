@@ -1440,7 +1440,7 @@ namespace SaveOurShip2
 		{
 			List<ThingDef> manned = new List<ThingDef>();
 			bool hasAI = false;
-			bool hasPilotConsole = false; //the launch ritual needs one, small pilot seats do not count
+			bool hasPilotConsole = false; //the launch ritual needs one, copilot consoles do not count
 			foreach (Building_ShipBridge bridge in ship.Bridges)
 			{
 				if (!bridge.powerComp.PowerOn)
@@ -1802,8 +1802,7 @@ namespace SaveOurShip2
 		{
 			__state = false;
 			PowerNet powerNet = culprit.PowerComp.PowerNet;
-			if (powerNet.batteryComps.Any((CompPowerBattery x) =>
-				x.parent.def == ThingDef.Named("ShipCapacitor") || x.parent.def == ThingDef.Named("ShipCapacitorSmall")))
+			if (powerNet.batteryComps.Any(x => x.parent.def == EP_DefOf.VGE_GravshipCapacitor))
 			{
 				__state = true;
 				return false;
@@ -4946,11 +4945,6 @@ namespace SaveOurShip2
 		{
 			ShipMapComp mapComp = map.GetComponent<ShipMapComp>();
 			if( mapComp.ShipsOnMap.Values.Any(ship => ship.Core?.powerCap > 0))
-			{
-				__result = false;
-				return false;
-			}
-			if (map.listerBuildings.ColonistsHaveBuilding((Thing building) => building is Building_ShipCapacitor))
 			{
 				__result = false;
 				return false;

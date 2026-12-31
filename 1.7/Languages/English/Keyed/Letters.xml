@@ -8,7 +8,7 @@
 	<SoS.Letter.DifficultyChanged>Base Game Difficulty Change Detected: ship battle difficulty is unchanged</SoS.Letter.DifficultyChanged>
 	<SoS.Letter.DifficultyChangedDesc>Ship battle difficulty for Save our Ship 2 is adjusted separately in Options → Mod options → Save our Ship → Ship combat difficulty factor.</SoS.Letter.DifficultyChangedDesc>
 	<!-- misc -->
-	<SoS.LetterLabelShortCircuitDesc>A fault in an electrical conduit has caused a short circuit. Luckily, your capacitor array's fuse prevented it from discharging.</SoS.LetterLabelShortCircuitDesc>
+	<SoS.LetterLabelShortCircuitDesc>A fault in an electrical conduit has caused a short circuit. Luckily, the fuse of your gravship capacitors prevented it from discharging.</SoS.LetterLabelShortCircuitDesc>
 	<SoS.EncounterStart>Derelict</SoS.EncounterStart>
 	<SoS.EncounterStartDesc>You have approached a derelict that will burn up in the atmosphere in {0}.\n\nYou can send a boarding party to investigate or move it to your map using the salvage bay. Once secured, it can be salvaged, repaired, or repurposed.</SoS.EncounterStartDesc>
 	<SoS.EncounterStartWithBridge>Partially functional Derelict</SoS.EncounterStartWithBridge>
